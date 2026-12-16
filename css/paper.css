@@ -490,6 +490,7 @@ svg.lnk g{transition:opacity .12s}
 .board-pad{position:relative;margin:8px 0 0}
 .board-pad svg.ink{position:static;display:block;width:100%;height:auto;overflow:visible}
 .board figcaption{max-width:none;columns:2 26em;column-gap:var(--gap);margin-top:18px}
+.board-pad[data-board^=radar]+figcaption{columns:auto;max-width:var(--measure,40em)} /* one sketch each: a short caption in one column */
 .btag{position:absolute;font:11px/13px var(--mono);color:var(--grey);white-space:nowrap;pointer-events:none;transition:opacity .4s}
 .bnode{position:absolute;display:block;border-radius:6px;z-index:3}
 .bnode:focus-visible{outline:1.5px solid var(--pencil);outline-offset:2px}

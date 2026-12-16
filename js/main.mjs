@@ -471,11 +471,10 @@ async function boot() {
     onScroll.push({ el: raf, fn: puUpdate }); puUpdate();
     addEventListener('resize', () => { pu.render(); puUpdate(); });
   }
-  // [whiteboard] paper-board: one pencil board per project page (js/boards.mjs). Reduced motion: drawn finished at once;
+  // [whiteboard] paper-board: pencil boards on the project pages (js/boards.mjs). Reduced motion: drawn finished at once;
   // otherwise empty at its height until it scrolls into view, then drawn in one sweep (under 3 s)
-  const bd = $('[data-board]');
-  if (bd) {
-    const D = M && { m1200: maskOutline([...M.both, ...M.gone], M.crop), m1560: maskOutline([...M.both, ...M.new], M.crop) };
+  const D = M && { m1200: maskOutline([...M.both, ...M.gone], M.crop), m1560: maskOutline([...M.both, ...M.new], M.crop) };
+  for (const bd of document.querySelectorAll('[data-board]')) {
     const B = board(bd, bd.dataset.board, D);
     figs.push(B);
     if (still) B.draw(); else { B.render('empty'); inView(bd, () => B.draw(), 0.25); }

@@ -399,12 +399,15 @@ const BOARDS = {
     },
     s: 1, sPhone: 1.06,
   },
+  // radar: two boards, each beside its own section (September sync, November waves)
   radar: {
-    rows: [['crest', 'masked']], split: [1],
-    nodes: {
-      crest: { f: crest, link: '#crest-test', label: 'Score a warning against the time the crest reaches the bow. Schematic, no measured time scale.' },
-      masked: { f: masked, link: '#radar', label: 'The level-triggered interrupt missed a pulse that came and went while it was masked: see the drawing below' },
-    },
+    rows: [['masked']],
+    nodes: { masked: { f: masked, link: '#radar', label: 'The level-triggered interrupt missed a pulse that came and went while it was masked: see the drawing below' } },
+    s: 1.5, sPhone: 1.06,
+  },
+  'radar-crest': {
+    rows: [['crest']],
+    nodes: { crest: { f: crest, link: '#crest-test', label: 'Score a warning against the time the crest reaches the bow. Schematic, no measured time scale.' } },
     s: 1.5, sPhone: 1.06,
   },
 };
