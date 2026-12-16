@@ -42,9 +42,9 @@
   </div>
   <div class="row">
     <div class="main">
-      <p>In May I tried gradient descent on a differentiable stand-in for comma.ai&rsquo;s driving simulator. I started with a PID controller&rsquo;s steering commands. After each step I checked the cost in the real simulator. Every single step took me uphill.</p>
-      <p>Could I test each change in the simulator itself? I found that the random seed came from the segment&rsquo;s file path. Each replay gave me the same random draws. That let me search offline over the 400 lateral acceleration outputs, one bin, or token, per time step.</p>
-      <p>By 27&nbsp;May I was running the search on a GPU. Could a replay bug explain the worst scores? I replayed all 500 segments and the scores matched to within 0.0001. On the ten worst segments, a tenth of the steps accounted for most of the cost.</p>
+      <p>I started with a PID controller&rsquo;s steering commands and tried gradient descent on a differentiable stand-in for comma.ai&rsquo;s driving simulator. I checked the cost in the real simulator after each step. Every single step took me uphill.</p>
+      <p>So I switched to testing changes in the simulator itself. The random seed came from the segment&rsquo;s file path, which meant I got the same draws on every replay. That let me search offline over the 400 lateral acceleration outputs, one bin, or token, per time step.</p>
+      <p>I ran the search on a GPU. Could a replay bug explain the worst scores? I replayed all 500 segments and the scores matched to within 0.0001. On the ten worst segments, a tenth of the steps accounted for most of the cost.</p>
     </div>
     <aside class="side note">
       <p><a href="https://github.com/RyanL2/commacontrol">Code and write-up</a><br><a href="https://comma.ai/leaderboard">Leaderboard</a></p>
@@ -55,7 +55,7 @@
   </div>
   <div class="row">
     <div class="main">
-      <p>My usual search moved up to eight tokens at a time. Could bigger jumps help on those costly steps? On 28&nbsp;May I tried large moves first and narrowed the range on each pass. Before the run I set two limits on what I&rsquo;d accept.</p>
+      <p>My usual search moved up to eight tokens at a time. To see if bigger jumps would help on those costly steps, I tried large moves first and narrowed the range on each pass. Before the run I set two limits on what I&rsquo;d accept.</p>
       <p>Mean cost fell 19% over 100 segments. Cost went up on 39 segments. Only segment 72 broke my one-point limit. I dropped that schedule, but the extra 1.08 points were worth a closer look. Could one bad token explain them?</p>
     </div>
     <aside class="side note" data-ink-host id="rules">
@@ -79,7 +79,7 @@
   </div>
   <div class="row">
     <div class="main">
-      <p>If there was no single bad move, where did the cost creep in? I added up the difference step by step. Tracking error accounted for 0.77 points and abrupt changes in acceleration for 0.31. The gap grew over many steps, then narrowed near the end. No step added more than 0.05 points.</p>
+      <p>To see where the extra cost crept in, I added up the differences step by step. Tracking error accounted for 0.77 points and abrupt changes in acceleration for 0.31. The gap grew over many steps, then narrowed near the end. No step added more than 0.05 points.</p>
     </div>
   </div>
   <div class="row">
@@ -91,7 +91,7 @@
   <div class="row sub">
     <div class="main">
       <h2 id="follow-up">Which steps should the search try?</h2>
-      <p>How did the same 100 segments fare if I kept the small moves available from the start? I checked a second schedule. This time I kept jumps of 1, 2, 4, 8, 16 and 32 tokens available in both directions on every pass. The worst increase fell to 0.02 points. Segment 72 went from 8.85 to 7.69, just under the original 7.77.</p>
+      <p>The first schedule ruled out small moves early and large moves late. I tried the same 100 segments with jumps of 1, 2, 4, 8, 16 and 32 tokens available in both directions on every pass. The worst increase fell to 0.02 points. Segment 72 went from 8.85 to 7.69, just under the original 7.77.</p>
       <table class="t">
         <caption>Offline token search, lower cost is better. <a href="data/search-schedules.csv" download>Download all three runs (CSV)</a>.</caption>
         <thead><tr><th scope="col">Step sizes</th><th scope="col">Mean cost</th><th scope="col">Segment 72</th></tr></thead>
@@ -101,28 +101,28 @@
           <tr><th scope="row">All sizes every pass</th><td>10.6369</td><td>7.6893</td></tr>
         </tbody>
       </table>
-      <p>Keeping all those moves cost me 15,601 evaluations per segment, up from 10,801. Where was the extra work worth it?</p>
+      <p>Keeping every move available took 15,601 evaluations per segment, up from 10,801. Where was the extra work worth it?</p>
     </div>
     <aside class="side note">
       <h3>Choosing a fallback</h3>
-      <p>In a separate run on 28&nbsp;May I tried saving work by checking the original search only where the wide search struggled. I ranked 200 segments by cost after the wide search and simulated keeping the better result on the 30 most expensive ones.</p>
-      <p>Checking just those 30 gave a mean of <strong>13.6900</strong>. Checking all 200 gave <strong>13.6899</strong>.</p>
+      <p>In a separate run I tested whether I could save work by trying the original search only where the wide search struggled. I ranked 200 segments by cost after the wide search and simulated keeping the better result on the 30 most expensive ones.</p>
+      <p>Checking just those 30 gave a mean cost of <strong>13.6900</strong>, scarcely different from the <strong>13.6899</strong> I got by checking all 200.</p>
     </aside>
   </div>
   <div class="row sub">
     <div class="main">
       <h2>Was the search stuck?</h2>
-      <p>On 29&nbsp;May I tried nudging the search out of a local minimum and compared that with just running more passes. On 12 mid-cost segments, running the same descent without the nudge worked best. Even widening the jumps from 8 to 32 tokens made no difference.</p>
-      <p>Running the search again changed 267 of 400 tokens. I&rsquo;d stopped too soon. On a sample of 96 segments across cost ranges, six passes captured most of the gain.</p>
-      <p>The hardest segments were different. On 20 high-cost segments, adding jumps of 64 and 128 tokens brought the mean cost down to 31.38, compared with 36.13 for more passes with small steps.</p>
+      <p>To see if I was stuck in a local minimum, I compared nudging the search with simply running more passes. On 12 mid-cost segments, the same descent without the nudge worked best. Even widening the jumps from 8 to 32 tokens made no difference.</p>
+      <p>Running the search again changed 267 of 400 tokens. I&rsquo;d stopped too soon. To see how many passes were enough, I tried 96 segments across cost ranges. Six passes captured most of the gain.</p>
+      <p>Wider jumps did help on the hardest segments. On 20 high-cost segments, adding jumps of 64 and 128 tokens brought mean cost down to 31.38, compared with 36.13 for more passes with small steps.</p>
       <p>That gain took 975 seconds versus 672 on those 20 segments. I used the cost after each round to decide which segments got the wider search.</p>
     </div>
   </div>
   <div class="row sub">
     <div class="main">
       <h2>Finding the lowest possible cost</h2>
-      <p>With the hardest segments still so expensive, how much lower could the cost go? I went back to the scoring code. Once I knew the lateral accelerations, I could calculate the score without the learned simulator. All I needed were squared tracking errors and squared changes in acceleration.</p>
-      <p>That sum is a convex quadratic. I&rsquo;d spent days on a GPU search for a minimum I could find by solving one linear system per segment. Could the mean go below 6? Even with no physical constraints, the closed-form minima averaged <strong>6.18</strong> on 1,500 random segments.</p>
+      <p>Even with those wider jumps, the hardest segments were still expensive. How close was I to the lowest possible cost? I went back to the scoring code. Given the lateral accelerations, I could calculate the score without the learned simulator. All I needed were squared tracking errors and squared changes in acceleration.</p>
+      <p>That sum is a convex quadratic. I&rsquo;d spent days on a GPU search for a minimum I could find by solving one linear system per segment. Even without physical constraints, the closed-form minima averaged <strong>6.18</strong> on 1,500 random segments. A mean below 6 was out of reach on that sample.</p>
     </div>
   </div>
   <div class="row boardrow">
@@ -146,14 +146,14 @@
   <div class="row cont">
     <div class="main">
       <h2 id="replay">Steering with the simulator intact</h2>
-      <p>In early June I tried an online model predictive controller (CEM-MPC). Over four segments it scored 76.3 against PID&rsquo;s 73.5. With steering alone, I could change the distribution of accelerations, but the simulator still drew a sample at each step.</p>
+      <p>I tried an online model predictive controller (CEM-MPC). Over four segments it scored 76.3 against PID&rsquo;s 73.5. Steering let me change the distribution of accelerations, but the simulator still drew a sample at each step.</p>
       <p>How much did that randomness cost? Under PID, the difference between sampled and expected acceleration had a standard deviation of 0.044. The metric multiplies the mean squared change in acceleration by 10,000. Assuming independent draws, that works out to 20,000 &times; 0.044&sup2; &asymp; 38.7 in jerk cost alone on an active segment.</p>
     </div>
     <aside class="side note" data-ink-host id="jerk-note"><p class="anchor-gap" aria-hidden="true"></p></aside>
   </div>
   <div class="row cont">
     <div class="main">
-      <p>Could I do better if I knew the random draws in advance? On 3&nbsp;June I fixed the seed and optimised a steering sequence offline for each of 12 segments. The unmodified simulator reproduced every score. Mean cost fell from <strong>68.5</strong> with PID to <strong>39.9</strong>. That took advance knowledge of both the segment and the seed. This was a replay, not a feedback controller.</p>
+      <p>With a fixed seed I could plan for those draws. I optimised a steering sequence offline for each of 12 segments. The unmodified simulator reproduced every score. Mean cost fell from <strong>68.5</strong> with PID to <strong>39.9</strong>. That took advance knowledge of both the segment and the seed. This was a replay, not a feedback controller.</p>
     </div>
     <aside class="side note" data-ink-host id="replay-note"><p class="anchor-gap" aria-hidden="true"></p><p class="anchor-gap tall" aria-hidden="true"></p></aside>
   </div>

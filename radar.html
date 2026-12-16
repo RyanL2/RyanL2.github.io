@@ -42,10 +42,10 @@
   </div>
   <div class="row">
     <div class="main">
-      <p>When I started at enVgo in September, the radar kept losing sync. In one test it spent 530 of 900 seconds in degraded lock.</p>
+      <p>The radar kept losing sync when I started at enVgo in September. In one test it spent 530 of 900 seconds in degraded lock.</p>
       <h2>Keeping the radar in sync</h2>
       <p>I traced three Precision Time Protocol (PTP) faults on the NVIDIA Jetson Orin. Timestamps collided on a shared network interface. NTP and the system on chip were both adjusting the clock.</p>
-      <p>But why would the radar hold sync for two to five hours and then lose it? With JTAG I traced that failure to a firmware interrupt. An entire pulse could come and go while the interrupt was masked. After the fixes the radar held continuous lock.</p>
+      <p>Why did the radar still lose sync after two to five hours? I used JTAG to trace that failure to a firmware interrupt. An entire pulse could come and go while the interrupt was masked. After the fixes the radar held continuous lock.</p>
     </div>
     <aside class="side note" data-ink-host id="envgo-note">
       <table class="t small">
@@ -78,13 +78,13 @@
   <div class="row">
     <div class="main">
       <h2>Keeping the same ID on video</h2>
-      <p>By October I was following objects from frame to frame on video. I owned the boat&rsquo;s C++ perception repository and contributed seven merged pull requests. I ported a Python prototype to GStreamer and TensorRT. It detected objects and estimated depth on live 1080p video at 30&nbsp;fps.</p>
-      <p>How often did the same object get a new ID? I scored trackers on replay and compared them in a blind A/B review. Tuning BoT-SORT cut ID breaks from 120 to 34.</p>
+      <p>With the radar in sync, I turned to tracking objects from frame to frame on video. I owned the boat&rsquo;s C++ perception repository and contributed seven merged pull requests. I ported a Python prototype to GStreamer and TensorRT. It detected objects and estimated depth on live 1080p video at 30&nbsp;fps.</p>
+      <p>To check how often the same object got a new ID, I scored trackers on replay and compared them in a blind A/B review. Tuning BoT-SORT cut ID breaks from 120 to 34.</p>
       <p>I sent tracked targets over MAVLink to QGroundControl and capped the update rate, cutting radio load from 88% to 22%. For the video stream, I added source recovery and WebRTC NACK/PLI repair for packet loss.</p>
       <h2>Recording the waves</h2>
-      <p>In early November I put the PTP clock to work in a C++ and ROS&nbsp;2 recorder. It timestamped each raw radar frame, but some frames never made it to disk. I fixed the capture start timing, a 512&nbsp;KB Fast DDS shared-memory limit and disk stalls. In a test run I recorded all 12,224 frames.</p>
-      <p>Once I had recordings from the water, I could check what the radar saw. On 18&nbsp;November I compared wave direction with LiDAR. Radar alone came within 9&ndash;21&deg;. I also levelled the LiDAR scans against gravity to give me a reference for wave height.</p>
-      <p>For wave contouring I trained a convolutional neural network on radar and stereo images. On sessions I kept out of training, I compared its height maps with the LiDAR reference. The maps scored <strong>0.81 skill</strong>. Skill is one minus the ratio of the model&rsquo;s error to the error from assuming flat water.</p>
+      <p>I used the PTP clock again to record waves. My C++ and ROS&nbsp;2 recorder timestamped each raw radar frame, but some frames never made it to disk. I fixed the capture start timing, a 512&nbsp;KB Fast DDS shared-memory limit and disk stalls. In a test run I recorded all 12,224 frames.</p>
+      <p>With recordings from the water, I could compare wave direction from radar alone with LiDAR. The two estimates agreed to within 9&ndash;21&deg;. I also levelled the LiDAR scans against gravity to get a reference for wave height.</p>
+      <p>I trained a convolutional neural network on radar and stereo images to map wave height. On sessions I kept out of training, the maps scored <strong>0.81 skill</strong> against that LiDAR reference. Skill is one minus the ratio of the model&rsquo;s error to the error from assuming flat water.</p>
       <p id="crest-test">Did the warnings come in time? I checked each alert against the crest&rsquo;s arrival at the bow. On one day at hull-borne speed, the alerts caught <strong>28/28 crests over 30&nbsp;cm</strong> before they reached the bow.</p>
     </div>
   </div>
@@ -96,7 +96,7 @@
   </div>
   <div class="row">
     <div class="main">
-      <p>There was one more timing question back at the recorder. Which point cloud went with each raw frame? By 4&nbsp;December I was pairing them by firmware frame ID.</p>
+      <p>Back at the recorder, I still had to match each raw frame to its point cloud. I paired them by firmware frame ID.</p>
     </div>
   </div>
 </section>

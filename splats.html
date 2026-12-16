@@ -42,12 +42,12 @@
   </div>
   <div class="row">
     <div class="main">
-      <p>In March I built a simulation of a strip of peel lifting off a fruit. In April I sketched out a way to test it against video. Could I predict how much flesh each pull would uncover?</p>
-      <p>I wrote C++17 readers with Eigen to bring positions and orientations from million-point Gaussian splat scenes into an anisotropic Material Point Method (MPM) simulator. In July I processed phone videos of the fruit from all sides and of the peel coming off.</p>
-      <p>On 13&nbsp;December my 3D reconstruction showed two blurry copies of the mandarin. Luckily, the phone stayed put for the peeling video. I could still compare the exposed flesh pixel by pixel.</p>
+      <p>I built a simulation of a strip of peel lifting off a fruit, then sketched out a way to test it against video. Could I predict how much flesh each pull would uncover?</p>
+      <p>I wrote C++17 readers with Eigen to bring positions and orientations from million-point Gaussian splat scenes into an anisotropic Material Point Method (MPM) simulator. I then processed phone footage of the fruit from all sides and a video of the peel coming off.</p>
+      <p>My 3D reconstruction gave me two blurry copies of the mandarin. Luckily, the phone stayed put for the peeling video, so I could still compare the exposed flesh pixel by pixel.</p>
       <h2>How good is doing nothing?</h2>
       <p>I measured the overlap between masks of exposed flesh using intersection over union (IoU). For the second strip, I copied the mask from frame 1200 and scored it against frame 1560. The copy scored <strong>0.661</strong>. The simulation scored <strong>0.109</strong>.</p>
-      <p>The copy had a head start. It already showed 79% of the flesh visible at the end. My simulator started with an intact fruit. On the first strip the starting points were closer, and the simulation scored 0.221 against 0.161 for the copy.</p>
+      <p>The copy had a head start. It already showed 79% of the flesh visible at the end, while my simulator started with an intact fruit. The starting points were closer on the first strip. There the simulation scored 0.221 against 0.161 for the copy.</p>
     </div>
   </div>
   <div class="row">
@@ -58,10 +58,10 @@
   </div>
   <div class="row">
     <div class="main">
-      <p>The first strip gave me a better test. It also showed a problem in the simulation. The white pith moved with the peel. I varied the bond stiffness a hundredfold. That changed how far I could pull the flap, but the layers still moved together.</p>
+      <p>That made the first strip a better test. It also showed me what was going wrong in the simulation. The white pith moved with the peel. I varied the bond stiffness a hundredfold. That changed how far I could pull the flap, but the layers still moved together.</p>
     </div>
     <aside class="side note" data-ink-host id="iou-note">
-      <p>What else could hold them together? In MPM, particles pass motion through a grid. The peel and pith shared the same grid nodes, even after the pith broke.</p>
+      <p>What else was holding them together? In MPM, particles pass motion through a grid. Even after the pith broke, it still shared grid nodes with the peel.</p>
       <p class="anchor-gap" aria-hidden="true"></p>
     </aside>
   </div>
@@ -75,19 +75,19 @@
     <div class="main">
       <h2>Two grids, one fruit</h2>
       <p id="s3-fix">I gave the mandarin peel its own grid so it could move independently of the fruit. I linked the two velocity fields with bonds, chose their strength by hand and made the pith unbreakable for this test. The peel lifted as a sheet and <strong>99% of the pith</strong> under it stayed on the fruit.</p>
-      <p>Now I could lift the peel. How much did the physics help if I gave a geometry-only prediction the same starting information?</p>
-      <p>On 14&nbsp;December I checked a held-out strip with the simulator parameters frozen. Both predictions scored <strong>0.52 IoU</strong>. I had a way to explain how the peel lifts. I still couldn&rsquo;t predict the opening any better than geometry alone.</p>
+      <p>The flap could lift, but did the physics help me predict the opening? This time I gave the simulator and a geometry-only prediction the same starting information.</p>
+      <p>I froze the simulator parameters and tried the comparison on a held-out strip. Both predictions scored <strong>0.52 IoU</strong>. I had a way to explain how the peel lifts, but I still couldn&rsquo;t predict the opening any better than geometry alone.</p>
     </div>
     <aside class="side note" data-ink-host id="fruit-note"><p class="anchor-gap" aria-hidden="true"></p><div class="sk js-only" data-ink-host id="sk-peel"></div></aside>
   </div>
   <div class="row">
     <div class="main">
       <h2>Back to the blurry fruit</h2>
-      <p>That evening I went back to the double image. Was the mandarin too small in the frame? It filled hundreds of pixels and most views were sharp. When I projected the centre of the fruit back into the images, ARKit&rsquo;s camera poses put it more than 300&nbsp;pixels off in about 40% of the orbit frames.</p>
+      <p>I still had two mandarins in my reconstruction. Was the fruit too small in the frame? It filled hundreds of pixels and most views were sharp. The problem showed up when I projected the fruit&rsquo;s centre back into the images. ARKit&rsquo;s camera poses put it more than 300&nbsp;pixels off in about 40% of the orbit frames.</p>
       <p>I rebuilt the scene around the fruit in gsplat and refined each view&rsquo;s pose. On held-out views I measured <strong>25.2&nbsp;dB PSNR</strong> on fruit pixels and 0.967 IoU for the silhouette.</p>
       <h2>Could I steer the tear?</h2>
-      <p>That night I changed the direction of the simulated pull. The opening followed my pull. The tear path didn&rsquo;t. What stayed remarkably steady was the length of the strip, measured in grid cells.</p>
-      <p id="spacing">On 15&nbsp;December I fixed the failure length in world units and changed the grid spacing. The strip still snapped at about 3.5&ndash;4 cells at all three spacings. I need to resolve that dependence on the grid before measuring adhesion.</p>
+      <p>I changed the direction of the simulated pull. The opening followed it. The tear path didn&rsquo;t. What caught my eye was how little the strip length varied when I measured it in grid cells.</p>
+      <p id="spacing">To check whether the grid was setting that length, I fixed the failure length in world units and varied the grid spacing. The strip still snapped at about 3.5&ndash;4 cells at all three spacings. I need to resolve that dependence on the grid before measuring adhesion.</p>
     </div>
   </div>
 </section>

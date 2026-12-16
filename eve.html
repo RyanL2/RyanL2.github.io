@@ -43,8 +43,8 @@
   <div class="row">
     <div class="main">
       <p>I lead the three-person prediction team for Eve, WATonomous&rsquo;s research car. Every 100&nbsp;ms the planner needs a path for each road user. What could we send if the model missed the deadline?</p>
-      <p>In June we built a fallback into our C++ and ROS&nbsp;2 node. It projects the last known velocity forward, even with the model switched off.</p>
-      <p>By October we had Motion Transformer (MTR) running on a separate worker. It takes only the newest frame. Each tick we publish fresh predictions from a per-object cache. For missing or expired paths, we use the fallback.</p>
+      <p>We built a fallback into our C++ and ROS&nbsp;2 node that works even with the model switched off. It projects each road user&rsquo;s last known velocity forward.</p>
+      <p>To keep the planner from waiting, we ran Motion Transformer (MTR) on a separate worker that takes only the newest frame. Each tick we publish fresh predictions from a per-object cache. If a path is missing or has expired, we use the fallback.</p>
       <p class="jump"><a href="#drive">Watch the night drive</a> <a href="#t1">Results</a> <a href="https://github.com/WATonomous/wato_monorepo/pull/476">Code &nearr;</a></p>
     </div>
     <aside class="side">
@@ -63,9 +63,9 @@
   <div class="row">
     <div class="main">
       <h2>Getting MTR onto Eve</h2>
-      <p>I trained my first model on the Waymo Open Motion Dataset. Then I read the licence. I could use that model for offline replay, but I couldn&rsquo;t put it on Eve. In November I retrained MTR on Argoverse&nbsp;2 without an HD map so Eve could predict paths on roads we hadn&rsquo;t mapped.</p>
-      <p>On 28&nbsp;November we tried it with Eve parked. Every path was a fallback. Eve had no GPS fix but reported a perfect position at the origin. I added the wheel odometry fallback shown on the whiteboard below.</p>
-      <p>How much of our 100&nbsp;ms did MTR need? On 29&nbsp;November I benchmarked TensorRT on Eve&rsquo;s RTX&nbsp;4090. Median inference time was <strong>16&nbsp;ms</strong>.</p>
+      <p>I trained my first model on the Waymo Open Motion Dataset. Then I read the licence. I could use that model for offline replay, but I couldn&rsquo;t put it on Eve. I retrained MTR on Argoverse&nbsp;2 without an HD map so Eve could predict paths on roads we hadn&rsquo;t mapped.</p>
+      <p>We tried the new model with Eve parked. Every path came from the fallback. Without a GPS fix, Eve still reported a perfect position at the origin. I added the wheel odometry fallback shown on the whiteboard below.</p>
+      <p>How much of our 100&nbsp;ms did MTR need? In a separate TensorRT benchmark on Eve&rsquo;s RTX&nbsp;4090, I measured a median inference time of <strong>16&nbsp;ms</strong>.</p>
     </div>
   </div>
   <div class="row">
@@ -79,7 +79,7 @@
       <figcaption><span class="fn">Fig. 2</span> Five planner cycles with the cache left out. At the median, inference uses 16 of the available 100&nbsp;ms. <span class="js-only">Drag the slider past 100&nbsp;ms to trigger the fallback.</span></figcaption>
     </figure>
     <aside class="side note" data-ink-host id="f32">
-      <p>When we score those paths, rounding alone can hide small errors. Near 4,800,000&nbsp;m north, adjacent 32-bit floats are half a metre apart. Subtracting the local origin before casting preserves the 19&nbsp;cm offset below.</p>
+      <p>Rounding alone can hide small errors when we score those paths. Near 4,800,000&nbsp;m north, adjacent 32-bit floats are half a metre apart. Subtracting the local origin before casting preserves the 19&nbsp;cm offset below.</p>
       <p class="anchor-gap tall" aria-hidden="true" data-gap="derive"></p>
       <pre class="work"><code>y = 4800000.19
 <span class="wrong">f32(y) &minus; y0 = 0.00</span>
@@ -91,7 +91,7 @@ f32(y &minus; y0) = 0.19</code></pre>
   <div class="row">
     <div class="main">
       <h2>What does the map buy us?</h2>
-      <p id="map-test">To check the cost of leaving out the map, I scored the best of 6 paths over 6&nbsp;s for 24,988 agents on Argoverse&nbsp;2 validation. Without a map, mean displacement error along the path (minADE) was <strong>1.10&nbsp;m</strong>. Final displacement error (minFDE) was <strong>2.25&nbsp;m</strong>.</p>
+      <p id="map-test">I scored the best of 6 paths over 6&nbsp;s for 24,988 agents on the Argoverse&nbsp;2 validation set. Without an HD map, mean displacement error along the path (minADE) was <strong>1.10&nbsp;m</strong>. Final displacement error (minFDE) was <strong>2.25&nbsp;m</strong>.</p>
       <p>With a map and the same training recipe, the errors were 0.95&nbsp;m and 1.76&nbsp;m, about 14% and 22% lower. Published MTR results in UniTraj are 0.85&nbsp;m and 1.68&nbsp;m. The map accounts for most of the gap and my shorter training run accounts for the rest.</p>
     </div>
   </div>
@@ -104,7 +104,7 @@ f32(y &minus; y0) = 0.19</code></pre>
   </div>
   <div class="row">
     <div class="main">
-      <p>Back on Eve, the roof lidar was sending 9.63 scans a second instead of 10. On 2&nbsp;December I fixed a repeated wedge in each scan by cutting at a fixed angle behind the car. That brought it to 10.00&nbsp;Hz.</p>
+      <p>Back on Eve, the roof lidar was sending 9.63 scans a second instead of 10. Each scan included the same wedge twice. Cutting each scan at a fixed angle behind the car let me remove the overlap and bring the rate up to 10.00&nbsp;Hz.</p>
     </div>
   </div>
   <div class="row boardrow">
@@ -135,7 +135,7 @@ f32(y &minus; y0) = 0.19</code></pre>
   </figure>
   <div class="row">
     <div class="main">
-      <p>How good was MTR&rsquo;s first choice? On 13&nbsp;December I compared its top path, the best of 6 and constant velocity against the tracks three seconds later. All three had predictions for the same 4,014 samples across 413 road users.</p>
+      <p>How good was MTR&rsquo;s first choice? I checked its top path, the best of 6 and the constant-velocity fallback against the tracks three seconds later. All three made predictions for the same 4,014 samples across 413 road users.</p>
     </div>
   </div>
   <div class="row cont">
@@ -154,7 +154,7 @@ f32(y &minus; y0) = 0.19</code></pre>
   </div>
   <div class="row cont">
     <div class="main">
-      <p>The top path barely beat our fallback, 1.53&nbsp;m against 1.68&nbsp;m. For the best of 6 the error fell to 0.92&nbsp;m, but I could only pick that path after seeing the later track. And the tracker can make mistakes too.</p>
+      <p>MTR&rsquo;s top path barely beat the fallback, 1.53&nbsp;m against 1.68&nbsp;m. The best of 6 brought the error down to 0.92&nbsp;m, but I could only pick that path once I&rsquo;d seen the later track. And the tracker can make mistakes too.</p>
     </div>
   </div>
 </section>
