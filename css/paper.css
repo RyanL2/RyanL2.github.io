@@ -251,7 +251,7 @@ html[data-intro=out] .hero figcaption{opacity:1;transition:opacity .45s}
 /* fix-d: dates stay together; Figs. 3 and 4 share a top edge; the cost slice in the Section 4 margin */
 .nw{white-space:nowrap}
 .films{align-items:start}
-.bowl{touch-action:pan-y;cursor:grab;outline-offset:6px}
+.bowl{touch-action:pan-y;cursor:grab;outline-offset:6px;user-select:none;-webkit-user-select:none} /* dragging turns it; it must not select the labels */
 .bowl:active{cursor:grabbing}
 
 /* fix-d2: a stronger masthead and section heads. Each work section opens with a rule and its post (organisation, role,

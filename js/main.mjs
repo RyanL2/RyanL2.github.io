@@ -361,7 +361,14 @@ async function boot() {
   const onScroll = [];
   const scrolled = () => { for (const f of onScroll) { const r = f.el.getBoundingClientRect(); if (r.bottom > -200 && r.top < innerHeight + 200) f.fn(); } };
   addEventListener('scroll', () => requestAnimationFrame(scrolled), { passive: true });
-  const progress = (el, a = .85, span = .6) => { const r = el.getBoundingClientRect(); return Math.min(1, Math.max(0, (innerHeight * a - r.top) / (innerHeight * span))); };
+  // 0 as el's top reaches a of the screen height, 1 at (a - span); if the page ends before that point can be scrolled
+  // to, 1 at the bottom of the page instead, so a figure near the end still finishes
+  const progress = (el, a = .85, span = .6) => {
+    const r = el.getBoundingClientRect(), start = innerHeight * a;
+    const lowest = r.top - (document.documentElement.scrollHeight - innerHeight - scrollY);   // el's top at max scroll
+    const end = Math.min(start - 1, Math.max(innerHeight * (a - span), lowest));
+    return Math.min(1, Math.max(0, (start - r.top) / (start - end)));
+  };
   const at = (el, host) => box(el, host);
 
   // [pipeline sketch] the prediction node, from paper-c, written fast
@@ -420,7 +427,7 @@ async function boot() {
       return ops;
     };
     const update = () => {
-      fx.e = still ? 1 : fx.progress(); fx.draw();
+      fx.e = still ? 1 : progress(exf.querySelector('.explode'), .8, .45); fx.draw();
       if (!labelled && fx.e > .97) { labelled = true; ink(exf, labels); }
       const lay = exf.querySelector(':scope > svg.ink'); if (lay) lay.style.opacity = fx.e > .97 ? '' : '0';   // labels only once it is apart
     };

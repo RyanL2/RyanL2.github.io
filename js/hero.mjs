@@ -150,7 +150,7 @@ export async function hero(plot, { still = false, intro = false } = {}) {
   }
 
   size();
-  setTimeout(() => loadCar().then(c => { inkCar = carGL(gl, c); if (still) still1(); plot.dataset.car = '1'; }).catch(e => console.warn('car stays a footprint:', e.message)), still || intro ? 0 : 1200);
+  loadCar().then(c => { inkCar = carGL(gl, c); if (still) still1(); plot.dataset.car = '1'; }).catch(e => console.warn('car stays a footprint:', e.message));
   let clock = 0, last = 0, running = false, visible = true, raf = 0;
   const beamAt = c => c < FIRST_TURN ? TAU * (1 - (1 - c / FIRST_TURN) ** 2) : TAU + (c - FIRST_TURN) / TURN * TAU;
   const frame = now => {

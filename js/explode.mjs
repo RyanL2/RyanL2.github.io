@@ -47,8 +47,6 @@ export async function explode(host, { still = false } = {}) {
     // cells covered within rectangle r (CSS px, canvas space); outside the canvas counts as covered
     return r => { let n = 0; for (let y = Math.floor(r[1] / cell); y <= Math.floor(r[3] / cell); y++) for (let x = Math.floor(r[0] / cell); x <= Math.floor(r[2] / cell); x++) n += x < 0 || y < 0 || x >= cw || y >= ch ? 1 : grid[y * cw + x]; return n; };
   };
-  // scroll progress: 0 as the figure's top reaches 80% of the screen height, 1 once it is 35% from the top
-  api.progress = () => { const r = host.getBoundingClientRect(); return Math.min(1, Math.max(0, (innerHeight * .8 - r.top) / (innerHeight * .45))); };
   size(); api.draw();
   api.resize = () => { size(); api.draw(); };
   return api;
