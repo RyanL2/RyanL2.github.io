@@ -1,0 +1,563 @@
+/* One sheet of paper. Colour jobs: paper, ink (typeset claims), grey (metadata),
+   data (anything plotted from a log), pen (the working: annotations, corrections, the verdict). */
+@font-face{font-family:"Newsreader";src:url(../fonts/nr.woff2) format("woff2");font-weight:400 600;font-style:normal;font-display:swap}
+@font-face{font-family:"Plex Mono";src:url(../fonts/plex-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+
+:root{
+  --paper:#f7f5ef;
+  --ink:#1b1c1f;
+  --grey:#62605a;
+  --rule:#d8d4ca;
+  --data:#2a4f8f;
+  --data-tint:#b4c3de;
+  --pen:#b0392b;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --mono:"Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --main:660px; --side:290px; --gap:64px;
+  --sheet:calc(var(--main) + var(--gap) + var(--side) + 96px);
+  --edge:calc(max(0px, (100% - var(--sheet)) / 2) + 48px); /* the text's edge, measured in a full-width box */
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:24px}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 19px/1.58 var(--serif);
+  font-optical-sizing:auto;font-variant-numeric:oldstyle-nums proportional-nums;font-kerning:normal;
+  text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+p,h1,h2,h3,dl,dd,ol,figure,table,pre{margin:0}
+a{color:inherit;text-decoration-line:underline;text-decoration-thickness:1px;text-decoration-color:#a9a59b;text-underline-offset:.2em}
+a:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:2px solid var(--data);outline-offset:3px;border-radius:1px}
+.skip{position:absolute;left:-999px;top:8px}
+.skip:focus{left:12px;background:var(--paper);padding:6px 10px;z-index:9}
+.num,.t td,code,output .num{font-family:var(--mono);font-size:.82em;font-variant-numeric:tabular-nums lining-nums;letter-spacing:0;white-space:nowrap}
+
+.sheet{max-width:var(--sheet);margin:0 auto;padding:0 48px}
+
+/* ---------- masthead: the text on paper, the lidar frame full-bleed behind it ---------- */
+.masthead{position:relative;min-height:min(100svh,1000px);padding-top:clamp(40px,7vh,84px);padding-bottom:64px;overflow:hidden}
+.intro{position:relative;z-index:3;pointer-events:none} /* the sheet spans the hero: let drags through to the cloud */
+.intro>*{max-width:400px;pointer-events:auto}
+h1{font-weight:500;font-size:clamp(44px,4.6vw,64px);line-height:1;letter-spacing:-.012em;font-variation-settings:"opsz" 72}
+.role{font-size:21px;line-height:1.42;margin-top:22px;text-wrap:pretty}
+.contact{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:16px;font-size:17px}
+.contact span{color:var(--grey)}
+.abstract{margin-top:26px;font-size:17px;line-height:1.55;color:var(--ink);text-wrap:pretty}
+.brief{margin-top:26px;border-top:1px solid var(--rule)}
+.brief div{padding:9px 0 10px;border-bottom:1px solid var(--rule)}
+.brief dt{font-size:14.5px;color:var(--grey);line-height:1.3}
+.brief dt a{text-decoration:none}
+.brief dt a:hover{text-decoration:underline}
+.brief dd{font-size:17px;line-height:1.35;margin-top:2px}
+
+.hero{position:absolute;inset:0;z-index:1}
+.hero .plot{position:absolute;inset:0}
+/* paper over the text column and along the bottom edge, so type never sits on points */
+.plot::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:linear-gradient(90deg,var(--paper) 0,var(--paper) calc(var(--edge) + 410px),rgba(247,245,239,.6) calc(var(--edge) + 470px),rgba(247,245,239,0) calc(var(--edge) + 600px)),
+             linear-gradient(0deg,var(--paper) 0,rgba(247,245,239,0) 120px)}
+#sweep,.plot .still{position:absolute;inset:0;width:100%;height:100%;display:block}
+#sweep{touch-action:pan-y;cursor:grab}
+#sweep:active{cursor:grabbing}
+.plot .still{object-fit:cover;object-position:70% 50%;pointer-events:none}
+.plot.live .still{display:none}
+.js-only{display:none}
+[data-ready="1"] .js-only{display:inline}
+.range span{text-shadow:0 0 3px var(--paper),0 0 6px var(--paper);position:absolute;left:0;top:0;margin:4px 0 0 6px;font:11.5px var(--mono);color:var(--grey);pointer-events:none;transition:opacity .4s;opacity:0;z-index:1}
+.hero figcaption{position:absolute;z-index:3;right:var(--edge);top:62px;width:min(380px,40vw);margin:0;background:rgba(247,245,239,.82);padding:6px 10px;border-radius:2px;text-shadow:0 0 3px var(--paper),0 0 8px var(--paper),0 0 14px var(--paper)}
+.reset{position:absolute;z-index:3;right:var(--edge);top:24px;font:15px var(--serif);color:var(--grey);background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;text-decoration-color:#a9a59b;text-underline-offset:.2em}
+.plot svg.ink{z-index:2}
+.plot svg.ink .halo path{fill:var(--paper);stroke:var(--paper);stroke-width:3.5px;stroke-linejoin:round} /* a paper halo where the pencil crosses the rings */
+.plot.sketched .range span{opacity:0!important} /* the pencil's own ring marks a radius */
+figcaption{font-size:15px;line-height:1.5;color:var(--grey);margin-top:12px;max-width:62ch;text-wrap:pretty}
+.fn{font-variant-caps:all-small-caps;letter-spacing:.06em;color:var(--ink);margin-right:.35em;font-weight:500}
+
+/* ---------- body grid ---------- */
+main.sheet{padding-bottom:40px}
+section{padding-top:clamp(64px,9vw,120px)}
+.row{display:grid;grid-template-columns:minmax(0,var(--main)) minmax(0,var(--side));column-gap:var(--gap);align-items:start}
+.row+.row{margin-top:28px}
+.main{grid-column:1;min-width:0}
+.side{grid-column:2;min-width:0;font-size:15.5px;line-height:1.5}
+.main p+p,.main table+p{margin-top:1em}
+h2{font-weight:500;font-size:31px;line-height:1.18;letter-spacing:-.005em;margin-top:6px;text-wrap:balance;font-variation-settings:"opsz" 48}
+h3{font-weight:500;font-size:22px;line-height:1.25}
+.sn{display:inline-block;margin-right:.55em;color:var(--grey);font-weight:400;font-variant-numeric:lining-nums}
+.row.head{margin-bottom:6px}
+.row.sub{margin-top:56px}
+.side.note p+p{margin-top:.7em}
+.meta{color:var(--grey);font-size:14px}
+.photo img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+.photo figcaption{margin-top:6px;font-size:14px}
+
+/* figures */
+.fig{position:relative}
+.fig svg{display:block;width:100%;height:auto;overflow:visible}
+.fig text{font-family:var(--serif)}
+.fig text.m{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.control{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:16px}
+.control label{font-variant-caps:all-small-caps;letter-spacing:.06em;color:var(--ink)}
+.control output{color:var(--grey);font-size:15px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:200px;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--paper);border:1.5px solid var(--ink);margin-top:-6px}
+input[type=range]::-moz-range-track{height:1px;background:var(--ink)}
+input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--paper);border:1.5px solid var(--ink)}
+.readout{font-size:15px;color:var(--grey);margin-top:6px;min-height:1.5em}
+.pairs{outline-offset:6px}
+.key{display:inline-block;width:.8em;height:.8em;margin:0 .3em 0 .5em;vertical-align:-.05em}
+.k-both{background:var(--data-tint)}.k-new{background:var(--data)}.k-gone{background:#d3cfc5}
+
+/* margin working */
+pre.work{margin-top:12px;font-size:14px;line-height:1.75;white-space:pre}
+pre.work code{font-size:13.5px;white-space:pre}
+.anchor-gap{height:30px}
+.anchor-gap.tall{height:64px}
+.rules{margin:0;padding-left:1.3em}
+.rules li{padding:3px 0 30px}
+.rules li:first-child{padding-bottom:46px} /* room for the pencil fraction under rule 1 */
+.rules li::marker{color:var(--grey);font-variant-numeric:lining-nums}
+.films{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:40px;align-items:end;margin-top:44px!important}
+.film video{display:block;width:100%;height:auto;background:#101215;border-radius:2px}
+.film figcaption{font-size:14.5px}
+.film strong{color:var(--ink);font-weight:500}
+.replay figcaption{font-size:14px;margin-top:8px}
+.replay strong{color:var(--ink);font-weight:500}
+.textbtn{font:inherit;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:#a9a59b;text-underline-offset:.2em}
+
+/* tables */
+.t{border-collapse:collapse;margin-top:1.2em;font-size:16px;width:100%}
+.t caption{caption-side:bottom;text-align:left;font-size:14.5px;color:var(--grey);margin-top:10px;line-height:1.5}
+.t th,.t td{padding:7px 0;border-bottom:1px solid var(--rule);text-align:left;font-weight:400;vertical-align:baseline}
+.t thead th{font-variant-caps:all-small-caps;letter-spacing:.05em;color:var(--grey);border-bottom:1px solid var(--ink);font-size:15px}
+.t td{text-align:right;padding-left:18px;font-size:14px}
+.t thead th:not(:first-child){text-align:right;padding-left:14px;line-height:1.2}
+.t tbody tr:first-child th,.t tbody tr:first-child td{color:var(--ink)}
+.t.small{margin-top:0;font-size:14.5px}
+.t.small caption{caption-side:top;margin:0 0 4px;font-variant-caps:all-small-caps;letter-spacing:.05em}
+.t.small td{font-size:13px}
+
+/* about */
+.about h3{margin-top:30px;font-size:15.5px;font-variant-caps:all-small-caps;letter-spacing:.06em;color:var(--grey);font-weight:500}
+.cv div{display:grid;grid-template-columns:150px 1fr;gap:16px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.cv dt{font-size:15px;color:var(--grey);padding-top:2px}
+.cv dd{font-size:17px;line-height:1.45}
+.cv b,.tools b{font-weight:500}
+.tools h3{margin-top:0}
+.tools p{margin-top:.55em!important}
+.ask{font-size:22px;margin-top:20px}
+.mail{font-size:clamp(24px,3.2vw,34px);margin-top:8px!important;font-variation-settings:"opsz" 48}
+.colophon{margin-top:110px;padding-top:18px;border-top:1px solid var(--rule)}
+.colophon p{font-size:14px;color:var(--grey);line-height:1.55}
+
+/* ---------- ink ---------- */
+[data-ink-host]{position:relative}
+svg.ink{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
+svg.ink path{fill:var(--pen)}
+
+/* ---------- narrow ---------- */
+@media (max-width:1180px){
+  :root{--main:600px;--side:250px;--gap:44px}
+}
+@media (max-width:960px){
+  .sheet{padding-inline:28px}
+  .masthead{min-height:0;padding-top:36px;padding-bottom:8px}
+  .intro>*{max-width:none}
+  .hero{position:relative;inset:auto;margin-top:14px}
+  .hero .plot{position:relative;inset:auto;height:min(58svh,520px)}
+  .plot::after{background:linear-gradient(0deg,var(--paper) 0,rgba(247,245,239,0) 50px),linear-gradient(180deg,var(--paper) 0,rgba(247,245,239,0) 30px)}
+  .hero figcaption{position:static;width:auto;padding:0 28px}
+  .reset{right:28px;top:4px}
+  .ib{padding-top:30px}
+  .row{grid-template-columns:minmax(0,1fr)}
+  .side{grid-column:1;margin-top:18px;padding-left:16px;border-left:1px solid var(--rule)}
+  .side.note:empty{display:none}
+  .photo{max-width:420px}
+  .films{grid-template-columns:minmax(0,1fr);row-gap:28px}
+}
+@media (max-width:560px){
+  body{font-size:18px}
+  .sheet{padding-inline:20px}
+  .hero figcaption{padding:0 20px}
+  .reset{right:20px}
+  h1{font-size:44px}
+  .role{font-size:19px}
+  h2{font-size:26px}
+  .cv div{grid-template-columns:1fr;gap:0}
+  .contact a{padding:6px 0}
+  input[type=range]{width:100%}
+}
+
+/* until the pen has struck it (or with no script, or in print), the wrong line is struck in type */
+html:not([data-ready="1"]) .wrong{text-decoration:line-through;text-decoration-color:var(--pen)}
+@media print{.wrong{text-decoration:line-through;text-decoration-color:var(--pen)}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+@page{margin:16mm}
+@media print{
+  :root{--paper:#fff}
+  body{font-size:10.5pt}
+  .sheet{max-width:none;padding:0}
+  .masthead{min-height:0;padding:0}
+  .hero{position:relative;inset:auto;margin:10pt 0}
+  .hero .plot{position:relative;inset:auto;height:220pt}
+  .plot::after,.range,.js-only{display:none}
+  .hero figcaption{position:static;width:auto}
+  .control,.reset,.skip,svg.ink,.anchor-gap{display:none!important}
+  .rules li,.rules li:first-child{padding-bottom:3px}
+  .photo{max-width:55%}
+  .side{margin-top:10pt}
+  section{padding-top:28pt;break-inside:auto}
+  .fig,.t,.cv div{break-inside:avoid}
+  a[href^="http"]::after{content:" (" attr(href) ")";font-size:8pt;color:var(--grey);word-break:break-all}
+}
+
+/* ---------- second instrument, notes beside split paragraphs, Fig. 9 ---------- */
+:root{--pencil:#4d5056}
+svg.ink path.pencil{fill:var(--pencil);fill-opacity:.9}
+.row+.row.cont{margin-top:1em}
+html:not([data-ready="1"]) .side.note:has(> .anchor-gap:only-child){display:none}
+.anchor-gap.tall{height:64px}
+#f32 [data-gap=derive]{height:86px}
+.penfig{max-width:var(--main);margin:0 0 40px}
+.penfig strong{color:var(--ink);font-weight:500}
+.penmodel svg{display:block;width:100%;height:auto;overflow:visible}
+.penmodel .mdn ellipse{fill:var(--data);stroke:var(--data);stroke-width:.8}
+.penmodel .mdn-ink path{fill:var(--pencil)}
+.penmodel .mdn-tip{fill:var(--data)}
+@media print{.penfig .mdn-tip{display:none}}
+@media (prefers-reduced-motion:no-preference){svg.ink g.note{transition:opacity .3s}}
+@media (max-width:560px){#fig4 .dots{padding-bottom:66px}} /* Fig. 6's pencil goes under the axis on a phone */
+
+/* ---- paper-d: sketches, the ink car, full-bleed spreads ---- */
+[data-ready="1"] .row.js-only{display:grid}
+[data-ready="1"] .sk.js-only{display:block}
+.sk{position:relative;height:112px;margin-top:10px}
+.sketch-row{margin-top:36px}
+.sketch-pad{position:relative;min-height:60px}
+.explode{position:relative;aspect-ratio:16/10;background:var(--paper)}
+.explode canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+html{overflow-x:clip}
+.spread{position:relative;width:100vw;margin:64px 0 48px calc(50% - 50vw);padding:0}
+.spread svg{display:block;width:100%;height:auto;overflow:visible}
+.spread-cap{max-width:calc(var(--main) + var(--edge));padding:0 20px 0 var(--edge);margin:12px 0 0;font-size:15px;line-height:1.5;color:var(--grey)}
+.radar-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);align-items:center;column-gap:28px;padding:0 0 0 var(--edge)} /* the pulse trains run to the page's right edge */
+.radar-img{width:100%;height:auto;mix-blend-mode:multiply}
+@media (max-width:960px){.radar-wrap{grid-template-columns:minmax(0,1fr);padding:0}.radar-img{max-width:min(420px,calc(100% - 40px));margin:0 auto}}
+@media print{.spread{width:auto;margin:16pt 0}.spread-cap,.radar-wrap{padding:0}.explode{display:none}}
+
+/* The caption fades in after the pencil sketch. */
+html[data-intro] .hero figcaption,html[data-intro] .plot .still,html[data-intro] .range{opacity:0}
+html[data-intro=out] .hero figcaption{opacity:1;transition:opacity .45s}
+
+/* fix-d: dates stay together; Figs. 3 and 4 share a top edge; the cost slice in the Section 4 margin */
+.nw{white-space:nowrap}
+.films{align-items:start}
+.bowl{touch-action:pan-y;cursor:grab;outline-offset:6px}
+.bowl:active{cursor:grabbing}
+
+/* fix-d2: a stronger masthead and section heads. Each work section opens with a rule and its post (organisation, role,
+   dates) in reading-size type, then the headline; the small-caps kickers are gone */
+h1{font-size:clamp(54px,6.2vw,92px);font-weight:560;line-height:.96;letter-spacing:-.022em}
+.discipline{margin-top:12px;color:var(--data);font:clamp(17px,1.45vw,21px)/1.4 var(--mono)}
+.role{font-size:22px;margin-top:18px}
+.row.head{margin-bottom:16px}
+.post{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.5em;row-gap:2px;padding-top:14px;border-top:1px solid var(--ink);font-size:20px;line-height:1.35}
+.post .org{font-weight:600}
+.post .org:has(+.job)::after{content:"\00b7";margin-left:.5em;color:var(--grey);font-weight:400} /* the dot ends the line if the role wraps */
+.post .when{margin-left:auto;padding-left:1em;color:var(--grey);font-size:17px}
+h2{font-size:clamp(31px,2.9vw,42px);font-weight:520;line-height:1.12;letter-spacing:-.014em;margin-top:18px;font-variation-settings:"opsz" 72}
+.row.sub h3{font-size:28px;font-weight:520;letter-spacing:-.01em}
+.about h3{font-size:20px;font-variant-caps:normal;letter-spacing:0;color:var(--ink);font-weight:560}
+.cv b{font-weight:600}
+@media (max-width:560px){
+  h1{font-size:56px}
+  .role{font-size:19px}
+  h2{font-size:29px}
+  .post{font-size:18px}
+  .post .when{margin-left:0;padding-left:0;flex-basis:100%;font-size:16px}
+  .row.sub h3{font-size:24px}
+}
+@media print{.post{font-size:12pt}.post .when{font-size:10.5pt}}
+
+/* ---- paper-e: the home page is the abstract (one entry per project, its figure in the margin); each project is its own
+   page, with a small top bar (name home, prev/next) and a footer with contact ---- */
+.entry{padding-top:clamp(44px,4.4vw,60px)}
+.home>.entry:first-child{padding-top:24px}
+.entry .row{grid-template-columns:minmax(0,1fr) minmax(0,330px);padding-top:14px;border-top:1px solid var(--ink)}
+.entry .post{border-top:0;padding-top:0}
+.entry h2{margin-top:10px;font-size:clamp(29px,2.6vw,36px)}
+.entry h2 a,.topbar .name,.pn a{text-decoration:none}
+.entry h2 a:hover,.topbar .name:hover,.pn a:hover{text-decoration:underline}
+.entry .main>p:not(.post){margin-top:16px}
+.more{font-size:17px}
+.more a{font-weight:500;text-decoration-color:var(--ink)}
+.more span{color:var(--grey);font-size:15px;margin-left:.6em}
+.entry figure{margin-top:6px}
+.entry figure svg{display:block;width:100%;height:auto;overflow:visible}
+.entry figure noscript img{display:block;width:100%;height:auto}
+.entry figcaption{font-size:14px;margin-top:8px}
+.home .about{padding-top:clamp(56px,6vw,84px)}
+.home .about .row:first-child{padding-top:14px;border-top:1px solid var(--ink)}
+.home .about h3{margin-top:18px}
+.home .about .cv div{padding:5px 0}
+.home .about .tools p{margin-top:.4em!important}
+.home #contact{margin-top:28px}
+.home #contact .ask{font-size:20px;margin-top:0}
+.home #contact .mail{font-size:clamp(24px,2.6vw,30px)}
+.home+.colophon{margin-top:40px}
+/* the top bar and the footer: their rules run from the text's left edge to the margin's right edge, like the section rules */
+.topbar,.foot{padding-inline:0;margin-inline:max(48px,(100% - var(--sheet)) / 2 + 48px)}
+.topbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding-block:8px;border-bottom:1px solid var(--rule);background:var(--paper)}
+.topbar .back-home,.topbar .email{display:inline-flex;align-items:center;gap:6px;min-height:44px;justify-self:start;font-size:17px;color:var(--data)}
+.topbar .back-home{text-decoration:none}
+.topbar .back-home:hover{text-decoration:underline}
+.topbar .email{justify-self:end}
+@media screen{
+  html:has(body.paper){scroll-padding-top:80px}
+  .topbar{position:sticky;top:0;z-index:8;box-shadow:0 0 0 100vmax var(--paper);clip-path:inset(0 -100vmax)}
+}
+.topbar .name{font-size:24px;font-weight:560;letter-spacing:-.01em}
+.pn{display:flex;flex-wrap:wrap;gap:4px 28px;font-size:16px;color:var(--grey)}
+.pn .sn{margin-right:.4em}
+h1.title{font-size:clamp(31px,2.9vw,42px);font-weight:520;line-height:1.1;letter-spacing:-.016em;margin-top:18px;text-wrap:balance;font-variation-settings:"opsz" 72}
+.paper main>section:first-child{padding-top:clamp(40px,5vw,64px)}
+.row.sub h2{font-size:28px;font-weight:520;letter-spacing:-.01em;line-height:1.25;margin-top:0}
+.foot{margin-top:96px;padding-top:22px;padding-bottom:72px;border-top:1px solid var(--ink)}
+.foot .pn{justify-content:space-between;margin-bottom:40px}
+.foot .pn a[rel=next]{margin-left:auto}
+.foot .ask{margin-top:0}
+.colo p{font-size:17px;line-height:1.6}
+@media (max-width:960px){
+  .topbar,.foot{margin-inline:28px}
+  .entry .row{grid-template-columns:minmax(0,1fr)}
+  .entry .side{padding-left:0;border-left:0;margin-top:22px;max-width:420px}
+}
+@media (max-width:560px){
+  .topbar,.foot{margin-inline:20px}
+  h1.title{font-size:31px}
+  .row.sub h2{font-size:24px}
+  .more span{display:block;margin:2px 0 0}
+}
+@media print{.topbar .back-home,.foot .pn{display:none}}
+
+/* ---- paper-figs: on home each project opens with its drawing, in its own shape (Â§1 the sketch across the column, Â§2 the
+   pulse trains edge to edge, Â§3 the masks with the text wrapped round them, Â§4 the bowl centred); the text under it reads
+   as its caption, and the employer line is a small grey line under the title ---- */
+.home .entry{padding-top:clamp(60px,5.4vw,78px);font-size:18px}
+.home>.entry:first-child{padding-top:48px}
+.home .entry .row{padding-top:0;border-top:0}
+@media (min-width:961px){.home .entry .row{grid-template-columns:minmax(0,var(--main)) minmax(0,var(--side))}}
+.home .entry h2{margin-top:0;font-size:clamp(27px,2.3vw,32px);line-height:1.15}
+.home .entry .post{display:block;margin-top:7px;font-size:15px;line-height:1.45;color:var(--grey)}
+.home .entry .post .org{font-weight:500}
+.home .entry .post .when{margin-left:0;padding-left:0;font-size:inherit}
+.home .entry .post>span+span::before{content:"\00b7";margin:0 .45em}
+.home .entry .post .org:has(+.job)::after{content:none}
+.home .entry .main>p:not(.post),.home .wrapbox>p:not(.post){margin-top:14px}
+.home .entry .row.cap{margin-top:26px}
+.home .more{font-size:17px;margin-top:16px!important}
+.home .more a{font-weight:500}
+.home .entry figure{margin-top:0}
+.home .figrow{align-items:end}
+.home .figrow .figcap{font-size:14.5px;line-height:1.5;color:var(--grey);margin:0 0 8px}
+.home #pipe .sketch-pad{min-height:150px}
+.home .bleed{margin:0 0 0 calc(50% - 50vw)}
+.home .bleed .spread-cap{margin-top:6px}
+.home .wrapbox{max-width:900px}
+.home .wrapbox::after{content:"";display:block;clear:both}
+.home .float{float:left;width:340px;margin:4px 48px 12px 0}
+.home .float figcaption{font-size:14px}
+.home .center{width:min(100%,660px);margin:0 auto}
+.home .center .bowl{margin-top:-44px} /* the bowl's drawing sits low in its box: let its empty top overlap the gap above */
+.home .center figcaption{max-width:none}
+.home .anchor-gap{height:34px}
+html:not([data-ready="1"]) #w3{display:none}
+@media (max-width:960px){
+  .home .float{float:none;width:auto;max-width:420px;margin:0 0 26px}
+  .home .entry .side{margin-top:14px}
+  .home .figrow .figcap{margin:10px 0 0}
+}
+@media (max-width:560px){.home .entry{font-size:17.5px}.home .entry h2{font-size:26px}}
+
+/* the closing drawing: the intro's footprint and ring, small, beside the contact (js/main.mjs [tailpiece]) */
+.tail{min-height:0}
+[data-ready="1"] .home .tail{min-height:120px}
+@media (max-width:960px){.home .tail{border-left:0;padding-left:0}}
+
+/* drawn links: on hover or focus the pencil redraws the underline and its arrowhead (js/main.mjs [drawn links]); the
+   typeset underline and arrow give way to it, and come back when it goes. Keyboard focus keeps its outline */
+svg.lnk{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+svg.lnk path{fill:var(--pencil);fill-opacity:.95}
+svg.lnk g{transition:opacity .12s}
+.more a.drawn{text-decoration-color:transparent}
+.more a .arr{display:inline-block;transition:opacity .08s}
+.more a.drawn .arr{opacity:0}
+
+/* entering a project: the home figure becomes the same figure on its page (cross-document View Transitions) */
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-group(*){animation-duration:.34s;animation-timing-function:cubic-bezier(.25,.8,.25,1)}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+}
+#pipe .sketch-pad{view-transition-name:fig-pipe}
+#radar .pulses{view-transition-name:fig-radar}
+#fig3 .masks{view-transition-name:fig-masks}
+#bowl .bowl{view-transition-name:fig-bowl}
+.home .more{position:relative}
+/* so a project page's pipeline sketch is laid out (empty, at its height) when the view transition captures it */
+[data-js] .row.sketch-row.js-only{display:grid}
+.paper #pipe .sketch-pad{min-height:178px}
+@media (min-width:961px){.home .about{padding-top:64px}}
+
+/* ---- paper-check: home as four cases. Each case is its own band under a full rule, with a large numeral; what was built
+   comes first in plain type, then the drawing, then the case's number with its ledger note (pencil, and type that says
+   what the number measured) beside two sentences and the link ---- */
+.project-jump{display:none}
+@media screen and (max-width:960px){
+  .project-jump{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:17px;color:var(--data)}
+  .masthead .hero{margin-top:0}
+}
+.brief.index{list-style:none;padding:0}
+.brief.index li{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.6em;padding:8px 0 9px;border-bottom:1px solid var(--rule);font-size:17px;line-height:1.35}
+.brief.index a{text-decoration:none}
+.brief.index a:hover{text-decoration:underline}
+.brief.index .sn{margin-right:.5em}
+.brief.index .who{color:var(--grey);font-size:15px}
+.home .case{position:relative;padding-top:20px;margin-top:clamp(56px,4.6vw,68px);border-top:1px solid var(--ink)}
+.home>.case:first-child{margin-top:28px}
+.case-head{position:relative}
+.cn{display:block;font-size:clamp(56px,5.4vw,84px);line-height:.9;font-weight:400;color:var(--grey);font-variant-numeric:lining-nums;letter-spacing:-.02em;margin-bottom:6px;font-variation-settings:"opsz" 72}
+@media (min-width:1240px){.cn{position:absolute;right:calc(100% + 30px);top:-4px;margin:0}}
+.home .case h2{margin-top:0;font-size:clamp(27px,2.3vw,32px);line-height:1.15}
+.home .case h2 a{text-decoration:none}
+.home .case h2 a:hover{text-decoration:underline}
+.home .case .post{display:block;border-top:0;padding-top:0;margin-top:7px;font-size:15px;line-height:1.45;color:var(--grey)}
+.home .case .post .org{font-weight:500}
+.home .case .post .when{margin-left:0;padding-left:0;font-size:inherit}
+.home .case .post>span+span::before{content:"\00b7";margin:0 .45em}
+.home .case .post .org:has(+.job)::after{content:none}
+.built{margin-top:16px;max-width:44ch;font-size:clamp(20px,1.7vw,23px);line-height:1.4;text-wrap:pretty}
+.home .case>.row{margin-top:26px}
+.home .case .figrow{align-items:end}
+.home .case .figrow .figcap{font-size:14.5px;line-height:1.5;color:var(--grey);margin:0 0 8px}
+.home .case .spread{margin:26px 0 0 calc(50% - 50vw)}
+.home .case .spread .spread-cap{margin-top:6px}
+.home .case .main>p{font-size:18px}
+.home .case .main>p+p{margin-top:12px}
+.ledger .big{font-size:clamp(44px,4.2vw,60px);line-height:1;font-weight:450;letter-spacing:-.015em;font-variant-numeric:lining-nums;font-variation-settings:"opsz" 72}
+.ledger .big .num{font-family:var(--serif);font-size:1em;font-variant-numeric:lining-nums tabular-nums}
+.ledger .big .q{font-size:.42em;letter-spacing:0;white-space:nowrap}
+.ledger .big .q .num{font-size:1em}
+.ledger .gloss{margin-top:8px;font-size:15px;line-height:1.5;color:var(--grey);text-wrap:pretty}
+.ledger .gloss+.gloss{margin-top:6px}
+.ledger .more{margin-top:12px!important}
+.pen-gap{height:36px}
+.pen-gap.two{height:72px}
+.masksfig{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);column-gap:26px;align-items:end}
+.masksfig figcaption{margin:0 0 6px;font-size:14px}
+.rules-lead{font-size:15.5px;color:var(--grey);margin-bottom:6px}
+.rules-h .rules li{padding:3px 0 8px;font-size:17px}
+.rules-h .rules li:first-child{padding-bottom:8px}
+.rules-h .pen-gap{height:44px}
+.home #fig5 .readout{margin-top:2px}
+.dropped{margin-top:44px;padding-top:12px;border-top:1px solid var(--rule);font-size:15.5px;line-height:1.55;color:var(--grey);text-wrap:pretty}
+.dropped .dl{color:var(--ink);font-weight:500;margin-right:.3em}
+.home .about{padding-top:0;margin-top:44px}
+.home .about .cv div{grid-template-columns:96px 1fr}
+.home #contact{margin-top:18px}
+.home .about h2{margin:0 0 10px;font-size:clamp(27px,2.3vw,32px)}
+.home .about .row:first-child{padding-top:16px;border-top:1px solid var(--ink)}
+.home .about .cv{margin-top:14px}
+.home .about .cv div{padding:5px 0}
+.home .about .tools{padding-top:4px}
+.home .about .tools p{margin-top:.45em!important}
+#fig5 .pairs{view-transition-name:fig-pairs}
+@media (max-width:960px){
+  .home .case .side{margin-top:22px;padding-left:0;border-left:0}
+  .home .case .ledger-row .ledger{order:-1;margin:0 0 18px}
+  .home .case .figrow .figcap{margin:10px 0 0}
+  .masksfig{grid-template-columns:minmax(0,1fr)}
+  .masksfig figcaption{margin-top:8px}
+  .home .rules-h{order:-1;margin:0 0 18px}   /* the rules come first on a phone too: they were written before the scores */
+}
+@media (max-width:560px){.built{font-size:19px}.home .case h2{font-size:26px}.home .case .main>p{font-size:17.5px}}
+
+/* ---- paper-board: one pencil whiteboard per project page (js/boards.mjs). The board spans both columns; its pencil is an
+   in-flow svg (baked by tools/prerender.cjs), its numbers small typeset tags, and a node that a figure below settles is a
+   link: hovering or focusing it darkens its pencil and lights that figure's caption ---- */
+.row.boardrow{grid-template-columns:minmax(0,1fr);margin-top:40px}
+.row.boardrow+.row{margin-top:40px}
+.board{margin:0}
+.board-pad{position:relative;margin:8px 0 0}
+.board-pad svg.ink{position:static;display:block;width:100%;height:auto;overflow:visible}
+.board figcaption{max-width:none;columns:2 26em;column-gap:var(--gap);margin-top:18px}
+.btag{position:absolute;font:11px/13px var(--mono);color:var(--grey);white-space:nowrap;pointer-events:none;transition:opacity .4s}
+.bnode{position:absolute;display:block;border-radius:6px;z-index:3}
+.bnode:focus-visible{outline:1.5px solid var(--pencil);outline-offset:2px}
+.board-pad g.note path{transition:fill .2s,fill-opacity .2s}
+.board-pad g.on path.pencil{fill:var(--ink);fill-opacity:1}
+figcaption.lit,.lit{background:#ece6d6;box-shadow:0 0 0 6px #ece6d6;color:var(--ink);transition:background .2s,box-shadow .2s}
+/* home: one drawing from each project's board in its case's margin, a link to that board */
+.teaser{display:block;width:min(210px,100%);height:124px;margin:14px 0 4px;border-radius:4px;text-decoration:none}
+.teaser .tcap{position:absolute;left:0;bottom:0;font-size:14.5px;line-height:1.3;color:var(--grey)}
+.teaser:hover .tcap{color:var(--ink)}
+.teaser:focus-visible{outline:1.5px solid var(--pencil);outline-offset:3px}
+@media (max-width:960px){.board figcaption{columns:auto}}
+@media print{.bnode{display:none}.btag{opacity:1!important}}
+/* Keep identity and contact available while the lidar sketch draws. */
+.availability{margin-top:16px;font-size:17px;line-height:1.4;color:var(--grey)}
+.availability strong,.abstract strong,.jump a,.email,.more a{color:var(--data)}
+.brief.index li{padding:0}
+.brief.index a{display:flex;align-items:baseline;width:100%;padding:11px 0;flex-wrap:wrap;column-gap:6px}
+.brief.index .who{margin-left:auto}
+.brief.index a::after{content:"\2192";color:var(--data);margin-left:4px}
+.brief.index a:hover{color:var(--data)}
+.email,.jump{font-size:17px}
+.jump{display:flex;gap:6px 22px;flex-wrap:wrap}
+.main h2+p{margin-top:.65em}
+.board figcaption{font-size:16px;color:#504e49;line-height:1.55}
+.board figcaption strong{color:var(--ink)}
+.routes{margin:24px 0}
+.routes figcaption{margin-bottom:6px}
+.route{display:grid;grid-template-columns:1fr minmax(78px,34%) 5em;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--rule);text-decoration:none;line-height:1.25}
+.route:last-child{border-bottom:1px solid var(--rule)}
+.route:hover span{text-decoration:underline}
+.route small{display:block;color:var(--grey);font-size:15px}
+.route svg{width:100%;stroke:var(--data);fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.route text{font:14px var(--serif);text-anchor:middle;fill:var(--ink);stroke:none}
+.route b{font:1em var(--mono);color:var(--data);text-align:right}
+@media(max-width:960px){
+  .masthead .intro{width:100%}
+  .ib{padding-top:0}
+  .abstract,.brief.index{margin-top:16px}
+  .hero .plot{height:min(48svh,480px)}
+}
+@media(max-width:560px){
+  .route{grid-template-columns:1fr 32% 3.5em;font-size:16px;gap:6px}
+  .route small{font-size:13px}
+  .brief.index .who{font-size:14px}
+  .masthead .role{margin-top:12px}
+  .masthead .contact{margin-top:8px;column-gap:16px}
+  .availability{margin-top:10px}
+}
+@media(max-width:370px){
+  .brief.index .who{display:none}
+  .brief.index a::after{margin-left:auto}
+}
+
+#l4 .big{font-size:clamp(35px,3.35vw,46px)}
+@media(max-width:960px){
+  .masthead .intro>*{max-width:58ch}
+  .masthead .brief.index{max-width:none}
+}
+@media(max-width:370px){
+  .masthead .contact{font-size:15.5px;column-gap:10px}
+}
+
+/* Without JS the baked layout has fixed-size labels. Keep the board scrollable at its native width. */
+@media screen {
+  html:not([data-js]) .board{overflow-x:auto}
+  html:not([data-js]) .board-pad{width:1014px}
+  html:not([data-js]) .board figcaption{position:sticky;left:0}
+}
+.masks svg{max-width:100%}
+noscript img{display:block;max-width:100%;height:auto}

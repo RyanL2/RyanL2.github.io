@@ -1,0 +1,14 @@
+{
+ "points": 23233,
+ "points_before_subsample": 23233,
+ "frame_id": "base_link",
+ "source_frame_id": "lidar_cc",
+ "topic": "/lidar/all/points_merged",
+ "timestamp_ns": 1780170460868154347,
+ "seconds_into_bag": 23.995504635,
+ "bag": "/root/bf_bag/may30_t188-236.mcap",
+ "units": "cm int16 LE xyz, x fwd y left z up (base_link, origin 1.76 m above ground)",
+ "objects": null,
+ "predictions": null,
+ "note": "bag has no tracked-object or prediction topics"
+}
