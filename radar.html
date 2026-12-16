@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapping waves ahead of a hydrofoil | Ryan Lei</title>
-<meta name="description" content="At enVgo I trained a network to map wave height from radar and stereo images, scored it against LiDAR and restored continuous radar lock.">
+<meta name="description" content="At enVgo I fixed a radar clock that kept losing sync. Later I used radar and stereo images to map wave height and checked the maps against LiDAR.">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="media/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Mapping waves ahead of a hydrofoil | Ryan Lei">
-<meta property="og:description" content="At enVgo I trained a network to map wave height from radar and stereo images, scored it against LiDAR and restored continuous radar lock.">
+<meta property="og:description" content="At enVgo I fixed a radar clock that kept losing sync. Later I used radar and stereo images to map wave height and checked the maps against LiDAR.">
 <meta property="og:image" content="https://ryanl2.github.io/media/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -37,28 +37,25 @@
   <div class="row head">
     <div class="main">
       <p class="post"><span class="org">enVgo</span><span class="job">Autonomy software developer</span><span class="when">Kitchener, ON, <span class="nw">Sep &ndash; Dec 2026</span></span></p>
-      <h1 class="title" id="h1-2"><span class="sn">2</span>Mapping waves ahead of a hydrofoil</h1>
+      <h1 class="title" id="h1-2"><span class="sn">4</span>Mapping waves ahead of a hydrofoil</h1>
     </div>
   </div>
   <div class="row">
     <div class="main">
-      <p>In November and December I worked on radar sensing for wave contouring at enVgo. How high were the waves ahead of the hydrofoil, and could we warn the boat before each crest reached the bow?</p>
-      <p>To check what the radar could measure, I levelled LiDAR scans against gravity and used them as a reference. Radar alone put wave direction within 9&ndash;21&deg; of LiDAR. For height, I trained a convolutional neural network on radar and stereo images.</p>
-      <p>I compared its height maps with LiDAR on sessions I kept out of training. The model scored <strong>0.81 skill</strong>. Skill is one minus the ratio of the model&rsquo;s error to the error from assuming flat water.</p>
-      <p id="crest-test">To check whether the warnings came early enough, I compared each alert time with the crest&rsquo;s arrival at the bow. On one day at hull-borne speed, the alerts caught <strong>28/28 crests over 30&nbsp;cm</strong> before they reached the bow.</p>
+      <p>When I started at enVgo in September, the radar kept losing sync. In one test it spent 530 of 900 seconds in degraded lock.</p>
       <h2>Keeping the radar in sync</h2>
-      <p>That comparison depends on the timestamps. The radar spent 530 of 900 seconds in degraded lock. On the NVIDIA Jetson Orin I traced three Precision Time Protocol (PTP) faults. Timestamps collided on a shared network interface. NTP and the system on chip (SoC) were both adjusting the clock.</p>
-      <p>Longer runs exposed another problem. Sync could drop after two to five hours. With JTAG I traced the drop to a firmware interrupt. A whole pulse could pass while the interrupt was masked. After the fixes the radar held continuous lock.</p>
+      <p>I traced three Precision Time Protocol (PTP) faults on the NVIDIA Jetson Orin. Timestamps collided on a shared network interface. NTP and the system on chip were both adjusting the clock.</p>
+      <p>But why would the radar hold sync for two to five hours and then lose it? With JTAG I traced that failure to a firmware interrupt. An entire pulse could come and go while the interrupt was masked. After the fixes the radar held continuous lock.</p>
     </div>
     <aside class="side note" data-ink-host id="envgo-note">
       <table class="t small">
         <caption>Test results</caption>
         <tbody>
-          <tr><th scope="row">Wave height</th><td>0.81 skill</td></tr>
           <tr><th scope="row">Radar sync</th><td>Degraded 530 of 900 s<br>&rarr; continuous lock</td></tr>
-          <tr><th scope="row">Frames captured</th><td>12,224 of 12,224</td></tr>
           <tr><th scope="row">Tracker ID breaks</th><td>120 &rarr; 34</td></tr>
           <tr><th scope="row">Radio load</th><td>88% &rarr; 22%</td></tr>
+          <tr><th scope="row">Frames captured</th><td>12,224 of 12,224</td></tr>
+          <tr><th scope="row">Wave height</th><td>0.81 skill</td></tr>
         </tbody>
       </table>
       <p class="anchor-gap tall" aria-hidden="true"></p>
@@ -71,14 +68,6 @@
       <figcaption><span class="fn">Whiteboard</span> The alert has to come before the crest. The firmware also depends on the order of two events. If the pulse ends before the mask lifts, the level-triggered interrupt misses it. Both sketches are schematic.</figcaption>
     </figure>
   </div>
-  <div class="row">
-    <div class="main">
-      <h2>Recording radar frames and tracking objects on video</h2>
-      <p>My C++ and ROS&nbsp;2 recorder used that same PTP clock to timestamp raw radar frames. I paired each frame with its point cloud by firmware frame ID. To stop losing frames I fixed the capture start timing, a 512&nbsp;KB Fast DDS shared-memory limit and disk stalls. The recorder then kept all 12,224 frames in a test run.</p>
-      <p>On the video side, I needed to follow objects from frame to frame. I owned the C++ maritime perception repository and contributed seven merged pull requests. I ported a Python prototype to GStreamer and TensorRT to detect objects and estimate depth on live 1080p boat video at 30&nbsp;fps.</p>
-      <p>To check how often a target changed IDs, I scored trackers on replay and compared them in a blind A/B review. Tuning BoT-SORT cut identity breaks from 120 to 34. I sent tracked targets over MAVLink to QGroundControl and capped the update rate, cutting radio load from 88% to 22%. For the video stream, I added source recovery and WebRTC NACK/PLI repair for packet loss.</p>
-    </div>
-  </div>
   <figure class="spread" id="radar" data-ink-host>
     <div class="radar-wrap">
       <img class="radar-img" src="media/radar.png" alt="Exploded line drawing of a generic radar module: radome, antenna board, radar chip, shield can, baseboard, sync input." width="1100" height="1110" loading="lazy">
@@ -86,11 +75,25 @@
     </div>
     <figcaption class="spread-cap"><span class="fn">Illustrative</span> To see how the radar could lose sync, compare the radar pulses (blue) with the reference clock (grey) at the module&rsquo;s sync input (40). Missed pulses and drift widen the red gap. After the fix the edges align. The module is generic and the drift exaggerated.</figcaption>
   </figure>
+  <div class="row">
+    <div class="main">
+      <h2>Keeping the same ID on video</h2>
+      <p>By October I was following objects from frame to frame on video. I owned the boat&rsquo;s C++ perception repository and contributed seven merged pull requests. I ported a Python prototype to GStreamer and TensorRT. It detected objects and estimated depth on live 1080p video at 30&nbsp;fps.</p>
+      <p>How often did the same object get a new ID? I scored trackers on replay and compared them in a blind A/B review. Tuning BoT-SORT cut ID breaks from 120 to 34.</p>
+      <p>I sent tracked targets over MAVLink to QGroundControl and capped the update rate, cutting radio load from 88% to 22%. For the video stream, I added source recovery and WebRTC NACK/PLI repair for packet loss.</p>
+      <h2>Recording the waves</h2>
+      <p>In early November I put the PTP clock to work in a C++ and ROS&nbsp;2 recorder. It timestamped each raw radar frame, but some frames never made it to disk. I fixed the capture start timing, a 512&nbsp;KB Fast DDS shared-memory limit and disk stalls. In a test run I recorded all 12,224 frames.</p>
+      <p>Once I had recordings from the water, I could check what the radar saw. On 18&nbsp;November I compared wave direction with LiDAR. Radar alone came within 9&ndash;21&deg;. I also levelled the LiDAR scans against gravity to give me a reference for wave height.</p>
+      <p>For wave contouring I trained a convolutional neural network on radar and stereo images. On sessions I kept out of training, I compared its height maps with the LiDAR reference. The maps scored <strong>0.81 skill</strong>. Skill is one minus the ratio of the model&rsquo;s error to the error from assuming flat water.</p>
+      <p id="crest-test">Did the warnings come in time? I checked each alert against the crest&rsquo;s arrival at the bow. On one day at hull-borne speed, the alerts caught <strong>28/28 crests over 30&nbsp;cm</strong> before they reached the bow.</p>
+      <p>There was one more timing question back at the recorder. Which point cloud went with each raw frame? By 4&nbsp;December I was pairing them by firmware frame ID.</p>
+    </div>
+  </div>
 </section>
 
 </main>
 <footer class="sheet foot" id="contact">
-  <nav class="pn" aria-label="Other projects"><a rel="prev" href="eve.html">&larr; <span class="sn">1</span>Prediction on Eve</a><a rel="next" href="splats.html"><span class="sn">3</span>Splats into a simulator &rarr;</a></nav>
+  <nav class="pn" aria-label="Other projects"><a rel="prev" href="eve.html">&larr; <span class="sn">3</span>Prediction on Eve</a></nav>
   <p class="ask">I&rsquo;m looking for a Summer 2027 internship in autonomy or robotics software.</p>
   <p class="mail"><a href="mailto:ryleitianebao@gmail.com">ryleitianebao@gmail.com</a></p>
   <p class="contact"><a href="index.html"><span aria-hidden="true">&larr;</span> Home</a><a href="https://github.com/RyanL2">GitHub</a><a href="https://linkedin.com/in/lei-ryan">LinkedIn</a><a href="resume.pdf">Résumé</a><a href="colophon.html">Drawing notes</a><span>Waterloo, Ontario</span></p>
