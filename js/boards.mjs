@@ -107,7 +107,7 @@ function tokens(c) {
   c.tag('400 × 1,024', 0, 146);
   c.lines(['seed fixed: search', 'them offline'], 0, 164);   // why they mattered (writeup, "The pivot")
 }
-// a wide-first step schedule, tested against two rules written first: one segment went over the cap (seg. 72)
+// a wide-first step schedule, tested against two rules written first: one segment went over the limit (seg. 72); its red word, "over the cap", is the original pen sample
 function rulesNoShip(c) {
   c.w('rules', 0, 24);
   c.box(0, 34, 110, 92);
@@ -245,6 +245,65 @@ function miss(c, D) {
   const b0 = ly + d + 14;   // the bar is drawn to the plot's scale, 0.1 m/s² tall
   c.line([4, b0], [4.2, Y(-.1) - Y(0) + b0], { wobble: .1, cap: .3, size: 1.3 }); c.tag('0.1 m/s²', kx, b0 + (Y(-.1) - Y(0)) / 2);
   c.lines(['segment 72, steps 213–247', `whole segment: follow it ${costOf(t, t).toFixed(2)}, cheapest ${costOf(p, t).toFixed(2)}`], 0, b0 + Y(-.1) - Y(0) + c.em(18));
+}
+// the blog index's cover for the comma.ai post: Fig. 4's segment and curve, over a longer stretch (steps 200 to 275), drawn
+// large. The costs are tags computed here as in Fig. 4; the handwriting is the reader's estimate of their ratio, written
+// only while it holds (3.66 / 7.41 = 0.49)
+function cover(c, D) {
+  const t = D?.seg72?.target; if (!t) return;
+  const p = optimum(t), [i0, i1] = D.phone ? [110, 150] : [100, 175], X = i => (i - i0) * 7.6, Y = v => 50 - v * 360;   // a phone: the stretch round step 225, so it stays large
+  c.dash([X(i0), Y(0)], [X(i1), Y(0)], { on: 7, off: 6 });
+  c.tag('0', X(i1) + 8, Y(0));
+  for (let i = i0; i <= i1; i++) c.dot(X(i), Y(t[i]));
+  const opt = []; for (let i = i0; i <= i1; i++) opt.push([X(i), Y(p[i])]);
+  c.curve(opt, { size: 1.8, ms: 1.4, wob: .2 });
+  // step 225, as in Fig. 4: the gap from the lowest dot up to the curve
+  const gx = X(125), a = Y(p[125]) + 3, b = Y(t[125]) - 4;
+  c.line([gx, a], [gx + .2, b], { wobble: .1, cap: .3, size: 1.2 });
+  c.line([gx - 3, a], [gx + 3, a], { wobble: 0, cap: .2, size: 1.2 }); c.line([gx - 3, b], [gx + 3, b], { wobble: 0, cap: .2, size: 1.2 });
+  c.w('miss', gx - 10 - c.ww('miss', .6), (a + b) / 2 + 6, { sc: .6 });
+  // the ledger: a key per line, then the whole segment's cost for each
+  const ca = costOf(t, t), cb = costOf(p, t), ly = Y(-.34) + 44, d = c.em(22), kx = Math.max(22, c.em(14)), nx = kx + c.tw('follow the target') + c.em(18);
+  c.dot(4, ly); c.tag('follow the target', kx, ly); c.tag(ca.toFixed(2), nx, ly);
+  c.curve([[-4, ly + d + 1], [12, ly + d - 1]], { size: 1.8, wob: .1 }); c.tag('cheapest', kx, ly + d); c.tag(cb.toFixed(2), nx, ly + d);
+  const bx = nx + c.tw('0.00') + c.em(12);
+  if (Math.abs(cb / ca - .5) < .06) {
+    c.curve([[bx, ly - 7], [bx + 5, ly - 5], [bx + 6, ly + d / 2 - 3], [bx + 11, ly + d / 2], [bx + 6, ly + d / 2 + 3], [bx + 5, ly + d + 5], [bx, ly + d + 7]], { size: 1.3, wob: .1 });
+    c.w('about half', bx + 22, ly + d / 2 + 6, { sc: .62 });
+  }
+  c.lines([`segment 72, steps ${i0 + 100}–${i1 + 100}`, 'cost over the whole segment'], 0, ly + 2 * d + c.em(8));
+}
+// the blog index's cover for the MTR post: Table 1 as a drawing. A road user's track over the next 3 s ends at a dot; each
+// predictor's endpoint sits at its mean endpoint error from it (to scale, 60 units a metre), inside the dashed 2 m circle
+// that counts a miss. Directions and the track's shape are schematic. Constant velocity goes straight on, as on the page.
+// The handwriting is the post's caveat: the best of 6 can only be picked once the track is known
+function mtrCover(c, D) {
+  const u = 60, T = [300, 120], x0 = 92, y0 = 200, at = (r, deg) => [T[0] + r * u * Math.cos(deg * DEG), T[1] + r * u * Math.sin(deg * DEG)];
+  c.ops.push(pencil(doodle('car', c.X(48), c.Y(y0 - 4), 76 * c.s, { size: 1.5 })));
+  const tr = []; for (let k = 0; k <= 24; k++) { const t = k / 24; tr.push([(1 - t) ** 2 * x0 + 2 * t * (1 - t) * 240 + t * t * T[0], (1 - t) ** 2 * y0 + 2 * t * (1 - t) * y0 + t * t * T[1]]); }
+  c.curve(tr, { size: 1.8, ms: 1.6, wob: .2 });
+  const cv = [T[0] + Math.sqrt((1.68 * u) ** 2 - (y0 - T[1]) ** 2), y0], top = at(1.53, 10), best = at(.92, -60);
+  c.dash([x0 + 6, y0], [cv[0] - 5, y0], { on: 6, off: 5 });
+  dashPoly(c, Array.from({ length: 97 }, (_, k) => at(2, k * 3.75)));
+  for (const p of [T, cv, top, best]) c.dot(...p);
+  for (const p of [best, top, cv]) c.dash(T, p, { on: 2, off: 3 });   // the error is this distance
+  const L = ['best of 6, 0.92 m', 'top guess, 1.53 m', 'constant velocity, 1.68 m'], miss = T[1] + 2 * u + c.em(13);
+  c.tag('miss: over 2 m', T[0], miss, 'm');
+  if (!D?.phone) {   // the names beside the circle, each on a leader from its endpoint
+    const lx = T[0] + 2 * u + 24, lead = p => c.line([p[0] + 7, p[1]], [lx - 6, p[1]], { wobble: .3, cap: .5, size: 1.1 });
+    [best, top, cv].forEach((p, i) => { lead(p); c.tag(L[i], lx, p[1]); });
+    c.w('in hindsight', lx + 2, best[1] + 30, { sc: .6 });
+    c.tag('track at 3 s', T[0] - 12, T[1] - 10, 'r');
+    c.tag('mean endpoint error, 4,014 samples', 0, miss + c.em(26));
+    return;
+  }
+  // a phone: numbered endpoints and the names under the drawing, where the tags have room
+  [best, top, cv].forEach((p, i) => c.tag(String(i + 1), p[0] + c.em(6), p[1] - c.em(9)));
+  c.tag('track', T[0] - c.em(4), T[1] - c.em(14), 'r');
+  const ly = miss + c.em(30), d = c.em(20);
+  L.forEach((t, i) => c.tag(`${i + 1} ${t}`, 0, ly + i * d));
+  c.w('in hindsight', c.tw('1 ' + L[0]) + c.em(12), ly + c.em(5), { sc: .6 });
+  c.tag('mean endpoint error, 4,014 samples', 0, ly + 3 * d + c.em(8));
 }
 // Fig. 6, the draw's jerk: in a steady turn the expected acceleration holds still, the draws land around it, and each
 // step-to-step change carries two of those errors. Schematic: the offsets are made up; the measured spread is a tag
@@ -450,7 +509,7 @@ const BOARDS = {
     nodes: {
       grad: { f: gradientHill, label: 'Gradient descent through a differentiable stand-in: struck, the real cost went uphill' },
       tok: { f: tokens, label: 'Picks: with the seed fixed, the run is set by the simulator’s 400 picks' },
-      rules: { f: rulesNoShip, link: '#fig5', label: 'Two rules written first; one segment went over the cap: see Fig. 3' },
+      rules: { f: rulesNoShip, link: '#fig5', label: 'Two rules written first; one segment went over the limit: see Fig. 3' },
       stuck: { f: stuck, label: 'Stuck? Basin hopping did not help; the search was under-converged' },
       enough: { f: enough, label: 'Projected mean against search passes: six is enough' },
       sq: { f: squares, link: '#bowl', label: 'The model is not in the scored cost; what is left is squares: see Fig. 5' },
@@ -463,6 +522,8 @@ const BOARDS = {
   'controls-descent': { rows: [['descent']], nodes: { descent: { f: descent, label: 'Coordinate descent on the picks' } }, s: 1.5, sPhone: 1.06 },
   'controls-miss': { rows: [['miss']], nodes: { miss: { f: miss, label: 'Segment 72: the target and the cheapest curve' } }, s: 1.5, sPhone: 1.06 },
   'controls-jitter': { rows: [['jitter']], nodes: { jitter: { f: jitter, label: 'Draws around the expected acceleration' } }, s: 1.5, sPhone: 1.06 },
+  'blog-comma': { rows: [['cover']], nodes: { cover: { f: cover, label: 'Segment 72: the target and the cheapest curve' } }, s: 1.5, sPhone: 1.06, phoneW: 500 },
+  'blog-mtr': { rows: [['mtr']], nodes: { mtr: { f: mtrCover, label: 'Endpoint error at 3 s: best of 6, top guess, constant velocity' } }, s: 1.5, sPhone: 1.06, phoneW: 500 },
   eve: {
     rows: [['origin', 'fallback', 'wedge', 'seam', 'map']], split: [2, 4],
     nodes: {
@@ -502,7 +563,7 @@ const BOARDS = {
 // ---------- layout
 function draw(f, ox, oy, s, D, mini) { const c = ctx(ox, oy, s, mini); f(c, D); return c; }
 function layout(name, W, D) {
-  const B = BOARDS[name], phone = W < 640, placed = [], arrows = [];
+  const B = BOARDS[name], phone = W < (B.phoneW ?? 640), placed = [], arrows = [];   // phoneW: a board narrower than 640 at desktop
   const dry = id => { const c = draw(B.nodes[id].f, 0, 0, 1, D); return boxOf(c); };
   if (!phone) {
     // Fixed-size tags need more room than a scaled-down desktop sketch on tablets.
@@ -562,7 +623,8 @@ function layout(name, W, D) {
     }
     return { W, H: Math.ceil(top - rowGap + 10), placed, arrows };
   }
-  // a phone: one column in path order, a short arrow down between nodes
+  // a phone: one column in path order, a short arrow down between nodes (a node may lay itself out for it: D.phone)
+  D = { ...D, phone: true };
   const ids = B.rows.flat(); let top = 4;
   ids.forEach((id, i) => {
     // tags keep their size as the drawing scales, so fit the scale to the drawn width, not the unit box
@@ -602,7 +664,7 @@ export function board(host, name, D) {
     qn = 0;
     const W = Math.round(host.clientWidth || 1000), L = layout(name, W, D), B = BOARDS[name];
     host.textContent = '';
-    host.classList.toggle('phone', W < 640);
+    host.classList.toggle('phone', W < (B.phoneW ?? 640));
     const svg = api.svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'ink'); svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('viewBox', `0 0 ${W} ${L.H}`); svg.setAttribute('width', W); svg.setAttribute('height', L.H);

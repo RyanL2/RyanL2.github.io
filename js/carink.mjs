@@ -23,7 +23,7 @@ void main(){
 
 // one fetch and parse for the whole page: the hero and the placement schematic share it
 let carP = null;
-export const loadCar = () => (carP ||= parseCar('data/'));
+export const loadCar = () => (carP ||= parseCar(new URL('../data/', import.meta.url).href));
 async function parseCar(base) {
   const [meta, buf] = await Promise.all([fetch(base + 'car.json').then(r => r.json()), fetch(base + 'car.bin').then(r => r.arrayBuffer())]);
   let o = 0; const parts = [];

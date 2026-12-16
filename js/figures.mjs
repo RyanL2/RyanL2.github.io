@@ -1,4 +1,4 @@
-// Figures 2 and 5 to 7, and the cost bowl (controls.html numbers its own: Fig. 3 pairs, Fig. 5 bowl, Fig. 7 dots). Each builder renders its finished state into an <svg> at the host's real
+// Figures 2 and 5 to 7, and the cost bowl (blog/comma-controls.html numbers its own: Fig. 3 pairs, Fig. 5 bowl, Fig. 7 dots). Each builder renders its finished state into an <svg> at the host's real
 // width (so text stays at reading size on a phone) and returns { render(), drawIn() }; some also
 // have tick(dt), which main.mjs calls every frame while the figure is on screen.
 import { line, strokePath, freeSpot, overlap, crosses, still } from './ink.mjs';
@@ -147,7 +147,7 @@ export function masks(host, M) {
   return api;
 }
 
-// ---------- Fig. 6 (controls.html Fig. 7): cost, log scale. Top: leaderboard-scale results, each on its own segments.
+// ---------- Fig. 6 (blog/comma-controls.html Fig. 7): cost, log scale. Top: leaderboard-scale results, each on its own segments.
 // Below: the 12 steering-replay segments, one row each, PID (open) to replay (filled).
 export function dots(host, S) {
   const top3 = [
@@ -246,7 +246,7 @@ export function pairs(host, rows, readout) {
     }
     el('line', { x1: L, x2: W - R, y1: y(1), y2: y(1), stroke: C('pen'), 'stroke-width': 1, 'stroke-dasharray': '4 3' }, g);
     const lx = narrow ? W - R : W - R + 7, la = narrow ? 'end' : 'start', ld = narrow ? -6 : 4;
-    text(g, lx, y(1) + ld, 'cap', { 'font-size': 14, fill: C('pen'), 'text-anchor': la });
+    text(g, lx, y(1) + ld, 'limit', { 'font-size': 14, fill: C('pen'), 'text-anchor': la });
     if (!narrow) { text(g, lx, y(0) + 4, 'no change', { 'font-size': 14, 'text-anchor': la }); text(g, lx, y(-2.4), 'better', { 'font-size': 14 }); }
     for (const i of [0, 20, 40, 60, 80, 99]) text(g, X(i), bot + 24, String(i), { ...mono(12), 'text-anchor': 'middle' });
     text(g, W - R, H - 1, 'segment', { 'font-size': 13.5, 'text-anchor': 'end' });

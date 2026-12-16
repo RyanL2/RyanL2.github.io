@@ -1,6 +1,6 @@
 // Text, links, tables and finished figures are all in the HTML. This file makes the figures live, on every page:
 // each block below runs only if its host element is on the page, and each data file loads only where a figure uses it.
-// The WebGL pieces (the hero on index.html, the exploded car on eve.html) are imported only by the page that has them.
+// The WebGL pieces (the hero on index.html, the exploded car on blog/mtr-on-eve.html) are imported only by the page that has them.
 // the lidar frame turns, figures draw in when they first come into view and keep a slow, purposeful
 // motion while on screen, and the pen writes its notes. Nothing runs off screen or in a hidden tab.
 // Reduced motion: everything appears finished and still.
@@ -15,7 +15,9 @@ import { board, teaserOps, maskOutline } from './boards.mjs';
 
 const $ = s => document.querySelector(s);
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const json = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
+// data files resolve from this module, not the page, so pages in a subfolder (blog/) load the same files
+const data = f => new URL('../data/' + f, import.meta.url).href;
+const json = u => fetch(data(u)).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
 const wide = () => innerWidth > 960;
 const S = () => (innerWidth < 560 ? 0.86 : 1.0); // pen size
 const W = (k, o = {}) => ({ w: k, ...o }), O = op => ({ op });
@@ -158,8 +160,8 @@ function intro(plot, heroP, pose, introStrokes) {
 async function boot() {
   const has = s => !!$(s);
   const [, M, rowsCsv, seg72, steer] = await Promise.all([
-    has('[data-ink-host], [data-board]') && loadInk('data/ink.json'), has('#fig3') && json('data/masks.json'), has('#fig5') && fetch('data/paired-costs.csv').then(r => r.text()),
-    has('#bowl') && json('data/seg72.json'), has('#fig4') && json('data/steer12.json'),
+    has('[data-ink-host], [data-board]') && loadInk(data('ink.json')), has('#fig3') && json('masks.json'), has('#fig5') && fetch(data('paired-costs.csv')).then(r => r.text()),
+    has('#bowl, [data-board=blog-comma]') && json('seg72.json'), has('#fig4') && json('steer12.json'),
   ]);
   const figs = [], redo = [];   // figures to re-draw and notes to re-ink after a resize
 
@@ -237,14 +239,14 @@ async function boot() {
       pen(strike('line2', 2, 2 + ww, y - 6)), { wait: 120 }, pen(word('mandarin', ww + 20, y + 2, { scale: s * .9, rot: -2.5 }))];
   }), 0.6);
 
-  // controls.html, "Back at the wheel": "controller" struck (the handwritten "replay" beside it was removed at the owner's request)
+  // blog/comma-controls.html, "Back at the wheel": "controller" struck (the handwritten "replay" beside it was removed at the owner's request)
   const rp = $('#replay-note');
   if (rp) inView(rp, () => ink(rp, () => {
     const y = marginY(rp, rp.previousElementSibling, 'a feedback controller'), s = S() * .9, ww = wordWidth('controller', s);
     return [{ note: 'replay' }, pencil(word('controller', 2, y, { scale: s, rot: -1.5 })), { wait: 350 },
       pen(strike('line43', 2, 2 + ww, y - 7))];
   }), 0.6);
-  // Fig. 6 (controls.html Fig. 7): what the replay saved on average, and CEM-MPC against PID on its own four segments
+  // Fig. 6 (blog/comma-controls.html Fig. 7): what the replay saved on average, and CEM-MPC against PID on its own four segments
   const f4 = $('#fig4');
   if (f4) {
     const dp = dots(f4.querySelector('[data-fig=dots]'), steer);
@@ -282,7 +284,7 @@ async function boot() {
     inView(f5, async () => {
       if (!still) await pr.drawIn();
       await wait(still ? 0 : 200);
-      ink(f5, () => {   // the red pen rings the one segment that broke rule 2; the text and the dashed cap say why
+      ink(f5, () => {   // the red pen rings the one segment that broke rule 2; the text and the dashed limit say why
         const fr = svgFrame(pr.svg, f5), px = fr.x + pr.p72.x * fr.k, py = fr.y + pr.p72.y * fr.k;
         const rg = pen(ring('circle21', px, py - 1, 28, 24, -10));
         if (!f5.closest('.home')) return [{ note: 'fig7' }, rg];
@@ -320,7 +322,7 @@ async function boot() {
     figs.push(pm);
     animateWhileVisible(f9, pm);
     inView(f9, async () => {
-      await pm.load('data/pen-mdn.json');
+      await pm.load(data('pen-mdn.json'));
       pm.ready = true;
       if (!still) { live.add(pm); if (!rafId) rafId = requestAnimationFrame(loop); }
     }, 0.3);
@@ -451,6 +453,20 @@ async function boot() {
     figs.push(B);
     if (still) B.draw(); else { B.render('empty'); inView(bd, () => B.draw(), 0.25); }
   }
+  // [blog heading] the blog index's title, written by the pen as the page opens; a resize rewrites it finished. Baked for
+  // no-JS by tools/prerender.cjs like the figures
+  const hand = $('[data-fig=hand]');
+  if (hand) {
+    const hd = { render(instant = true) {
+      const k = innerWidth < 560 ? 2.2 : 3, st = pencil(word('Blog', 0, 0, { scale: k, rot: -2.5 })), b = bounds([st]);
+      for (const s of st) { s.size = 2.9; s.pts = s.pts.map(([x, y, t]) => [x - b.x0 + 3, y - b.y0 + 4, t]); }
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), w = Math.ceil(b.x1 - b.x0 + 8), h = Math.ceil(b.y1 - b.y0 + 8);
+      svg.setAttribute('class', 'ink'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w); svg.setAttribute('height', h);
+      hand.textContent = ''; hand.append(svg);
+      return play(svg, [{ note: 'blog' }, st], { instant });
+    } };
+    figs.push(hd); hd.render(still);
+  }
   // ======== paper-figs additions (home): working beside the entries, the closing drawing, drawn links
   // [teasers] home (paper-board): each case's margin holds one small drawing from its project's whiteboard, linking to it
   for (const t of document.querySelectorAll('a.teaser[data-teaser]'))
@@ -478,9 +494,10 @@ async function boot() {
   }
 
   // [drawn links] on hover or focus the pencil redraws a project link's underline, a different person's line each time,
-  // and ends it in a two-stroke arrowhead where the typeset arrow was: about 150 ms. The text stays typeset
+  // and ends it in a two-stroke arrowhead where the typeset arrow was: about 150 ms. The text stays typeset. The blog index
+  // marks its entry the same way, its title underlined as a reader marks a contents page (no typeset arrow there, no head)
   let nth = 0;
-  for (const a of document.querySelectorAll('.home .more a')) {
+  for (const a of document.querySelectorAll('.home .more a, .shelf .post-title a, .shelf .more a')) {
     const host = a.parentNode; let svg = null;
     const on = () => {
       if (a.classList.contains('drawn')) return;
@@ -493,7 +510,7 @@ async function boot() {
       rows.forEach((w, i) => {
         const y = w.b - hb.top - .14 * fs, [u] = line('q' + ((nth + i * 5) % 16), [w.l - hb.left, y], [w.r - hb.left, y + .5], { wobble: .6, cap: .9, size: 1.6, dur: T });
         u.pts = u.pts.map(([x, yy, t]) => [x, yy, t + i * T]); st.push(u);
-        if (i === rows.length - 1) {   // the head: two short strokes back from the tip
+        if (i === rows.length - 1 && a.querySelector('.arr')) {   // the head: two short strokes back from the tip
           const tip = [w.r - hb.left, y + .5], hd = .62 * fs;
           const [h1] = line('q' + ((nth + 7) % 16), [tip[0] - hd, tip[1] - hd * .62], tip, { wobble: .4, cap: .5, size: 1.8, dur: 22 });
           const [h2] = line('q' + ((nth + 11) % 16), tip, [tip[0] - hd, tip[1] + hd * .6], { wobble: .4, cap: .5, size: 1.8, dur: 22 });

@@ -79,7 +79,7 @@ export async function hero(plot, { still = false, intro = false } = {}) {
   const canvas = plot.querySelector('canvas');
   const gl = canvas.getContext('webgl', { antialias: true, premultipliedAlpha: true, alpha: true });
   if (!gl) throw new Error('no WebGL');
-  const raw = new Int16Array(await (await fetch('data/sweep.bin')).arrayBuffer());
+  const raw = new Int16Array(await (await fetch(new URL('../data/sweep.bin', import.meta.url))).arrayBuffer());
   const n = raw.length / 3, pos = new Float32Array(n * 3), az = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const x = raw[3 * i] / 100, y = raw[3 * i + 1] / 100, z = raw[3 * i + 2] / 100;
