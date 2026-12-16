@@ -7,7 +7,7 @@
 // The notes follow the order of real work: grey pencil first (the arithmetic, sketches and first
 // drafts), then the red pen (strikes and verdicts). Every pencil number is sourced in the README.
 import { loadInk, layer, play, word, ring, line, arrow, formula, pencil, pen, keepInside, box, textBox, wordWidth, still, strokePath, bounds, freeSpot, overlap, crosses, leader } from './ink.mjs';
-import { timing, masks, dots, pairs, trace, bowl } from './figures.mjs';
+import { timing, masks, dots, pairs, bowl } from './figures.mjs';
 import { penModel } from './penmodel.mjs';
 import { pipelineOps, queueOps, gridOps, peelOps, lookupOps, layoutOps, doodleOps } from './sketches.mjs';
 import { road, pulses } from './spreads.mjs';
@@ -159,7 +159,7 @@ async function boot() {
   const has = s => !!$(s);
   const [, M, rowsCsv, seg72, steer] = await Promise.all([
     has('[data-ink-host], [data-board]') && loadInk('data/ink.json'), has('#fig3') && json('data/masks.json'), has('#fig5') && fetch('data/paired-costs.csv').then(r => r.text()),
-    has('#fig6, #bowl') && json('data/seg72.json'), has('#fig4') && json('data/steer12.json'),
+    has('#bowl') && json('data/seg72.json'), has('#fig4') && json('data/steer12.json'),
   ]);
   const figs = [], redo = [];   // figures to re-draw and notes to re-ink after a resize
 
@@ -237,20 +237,14 @@ async function boot() {
       pen(strike('line2', 2, 2 + ww, y - 6)), { wait: 120 }, pen(word('mandarin', ww + 20, y + 2, { scale: s * .9, rot: -2.5 }))];
   }), 0.6);
 
-  // Section 4: "controller" struck (the handwritten "replay" beside it was removed at the owner's request); the noise floor, in pencil
+  // controls.html, "Back at the wheel": "controller" struck (the handwritten "replay" beside it was removed at the owner's request)
   const rp = $('#replay-note');
   if (rp) inView(rp, () => ink(rp, () => {
-    const y = marginY(rp, rp.previousElementSibling, 'not a feedback controller'), s = S() * .9, ww = wordWidth('controller', s);
+    const y = marginY(rp, rp.previousElementSibling, 'a feedback controller'), s = S() * .9, ww = wordWidth('controller', s);
     return [{ note: 'replay' }, pencil(word('controller', 2, y, { scale: s, rot: -1.5 })), { wait: 350 },
       pen(strike('line43', 2, 2 + ww, y - 7))];
   }), 0.6);
-  const jk = $('#jerk-note');
-  if (jk) inView(jk, () => ink(jk, () => {
-    const y = marginY(jk, jk.previousElementSibling, 'about 39'), s = S() * .8;
-    return [{ note: 'jerk' }, pencil(formula([W('20000'), O('×'), W('0.044'), { sup: '2#5' }, O('='), W('38.7')], 2, y, { scale: s }))];
-  }), 0.6);
-
-  // Fig. 6: what the replay saved on average, and CEM-MPC against PID on its own four segments
+  // Fig. 6 (controls.html Fig. 7): what the replay saved on average, and CEM-MPC against PID on its own four segments
   const f4 = $('#fig4');
   if (f4) {
     const dp = dots(f4.querySelector('[data-fig=dots]'), steer);
@@ -296,29 +290,6 @@ async function boot() {
         // have just dropped in; the pencil checks segment 72 against rule 2, then the red pen rings it
         const g = box(f5.querySelector('.pen-gap'), f5), s = S() * .8;
         return keepInside([{ note: 'fig7' }, pencil(formula([W('+1.08'), O('>'), W('1.0')], g.x + 4, g.y + 26, { scale: s })), { wait: 250 }, rg], 0, f5.clientWidth);
-      });
-    });
-  }
-
-  const af = $('#after-note');
-  if (af) inView(af, () => ink(af, () => {
-    const g = box(af.querySelector('.anchor-gap'), af), s = S() * .8, l2 = formula([W('+0.97'), O('<'), W('1.0#3')], 0, 0, { scale: s });
-    return [{ note: 'after' }, pencil(formula([W('+1.03'), O('>'), W('1.0#2')], g.x + 2, g.y + 24, { scale: s })), { wait: 300 },
-      pencil(formula([W('+0.97'), O('<'), W('1.0#3')], g.x + 2, g.y + 56, { scale: s })), { wait: 400 },
-      pen(word('post hoc', g.x + l2.w + 16, g.y + 57, { scale: S(), rot: -3 }))];
-  }), 0.6);
-
-  // Fig. 8: how much of the sequence the two searches disagree on
-  const f6 = $('#fig6');
-  if (f6) {
-    const tr = trace(f6.querySelector('[data-fig=trace]'), seg72);
-    figs.push(tr);
-    inView(f6, async () => {
-      if (!still) await tr.drawIn();
-      await wait(still ? 0 : 200);
-      ink(f6, () => {   // the share of the 400 tokens that differ, above the tick row on the right, where the line is high
-        const fr = svgFrame(tr.svg, f6), s = S() * .8, f = formula([W('245'), O('/'), W('400'), O('='), W('0.61')], 0, 0, { scale: s });
-        return keepInside([{ note: 'fig8' }, pencil(formula([W('245'), O('/'), W('400'), O('='), W('0.61')], fr.x + tr.geo.x(40) * fr.k, fr.y + 30, { scale: s }))], 0, f6.clientWidth);
       });
     });
   }
@@ -394,7 +365,7 @@ async function boot() {
   if (skp) inView(skp, () => ink(skp, () => peelOps(4, 24, S() * .8)), 0.8);
   // [fingerprint, lookup] how the steering replay picks its sequence: in the replay note's aside, under the strike
   const rpl = $('#replay-note');
-  if (rpl) inView(rpl, () => wait(still ? 0 : 1400).then(() => ink(rpl, () => lookupOps(2, marginY(rpl, rpl.previousElementSibling, 'not a feedback controller') + 50, S() * .78, rpl.clientWidth - 6), { append: true })), 0.6);
+  if (rpl) inView(rpl, () => wait(still ? 0 : 1400).then(() => ink(rpl, () => lookupOps(2, marginY(rpl, rpl.previousElementSibling, 'a feedback controller') + 50, S() * .78, rpl.clientWidth - 6), { append: true })), 0.6);
   // [sensor layout] the sensors from above, beside the placement schematic
   const sly = $('#sk-layout');
   if (sly) inView(sly, () => ink(sly, () => { const g = at(sly.querySelector('.anchor-gap'), sly); return layoutOps(g.x + 4, g.y + 26, Math.min(250, sly.clientWidth - 16), S() * .72); }), 0.6);
@@ -473,7 +444,8 @@ async function boot() {
   }
   // [whiteboard] paper-board: pencil boards on the project pages (js/boards.mjs). Reduced motion: drawn finished at once;
   // otherwise empty at its height until it scrolls into view, then drawn in one sweep (under 3 s)
-  const D = M && { m1200: maskOutline([...M.both, ...M.gone], M.crop), m1560: maskOutline([...M.both, ...M.new], M.crop) };
+  // the boards' data: splats' masks; controls' segment 72 (Fig. 4 plots its target and optimum)
+  const D = { ...(M && { m1200: maskOutline([...M.both, ...M.gone], M.crop), m1560: maskOutline([...M.both, ...M.new], M.crop) }), seg72 };
   for (const bd of document.querySelectorAll('[data-board]')) {
     const B = board(bd, bd.dataset.board, D);
     figs.push(B);

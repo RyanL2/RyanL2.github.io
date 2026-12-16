@@ -5,6 +5,7 @@
 // in rows at a desktop width and as one column on a phone, joins them with pencil arrows and draws them in one sweep.
 // A node that a figure lower on the page settles is a link: hovering or focusing it lights that figure's caption.
 import { word, line, ring, arrow, frame, doodle, wordWidth, pencil, pen, play, bounds, still } from './ink.mjs';
+import { optimum, costOf } from './figures.mjs';
 
 const NS = 'http://www.w3.org/2000/svg', CH = 6.6, TH = 13, WS = 1.22;   // WS: the board's hand, a little larger than the margin's   // a tag's character width and height at 11 px (Plex Mono)
 let qn = 0, wn = 0; const q = () => 'q' + (qn++ % 16);                 // a different person's line for each straight stroke
@@ -97,11 +98,12 @@ function gradientHill(c) {
   c.w('uphill', 46, 162, { red: true });
   c.tag('100 → 525', 112, 150); c.tag('100 → 2295', 112, 166);
 }
-// the rollout is a pure function of the sampled tokens: optimise them offline against the real simulator
+// the rollout is a pure function of the simulator's picks (the article's word for its sampled tokens): optimise them
+// offline against the real simulator
 function tokens(c) {
   let r = 7;
   for (let i = 0; i < 17; i++) { r = (r * 37 + 11) % 97; const h = 14 + (r % 29); c.line([i * 6.5, 96], [i * 6.5 + .3, 96 - h], { wobble: .25, cap: .5, size: 1.4 }); }
-  c.w('tokens', 0, 126);
+  c.w('picks', 0, 126);
   c.tag('400 × 1,024', 0, 146);
   c.lines(['seed fixed: search', 'them offline'], 0, 164);   // why they mattered (writeup, "The pivot")
 }
@@ -131,7 +133,7 @@ function stuck(c) {
   c.w('no help', 86, 112, { red: true, sc: .55 });
   c.arrow([8, 124], [8, 146], { head: 6 });
   c.w('under-converged', 18, 150, { sc: .58 });
-  c.tag('267 of 400 tokens changed', 18, 158 + c.em(10));
+  c.tag('267 of 400 picks changed', 18, 158 + c.em(10));
 }
 // how many passes? projected mean cost after 3, 6, 12 and 24 passes: 7.97, 7.72, 7.69, 7.68; six is enough
 function enough(c) {
@@ -147,8 +149,6 @@ function enough(c) {
   c.tag('projected mean cost', ax - 6, -8);
   c.lines(['96 segments,', 'a stratified sample'], ax - 6, by + 46);
 }
-// is a mean below 6 reachable at all? (the question that opened the floor)
-function reachable(c) { c.w('reachable?', 0, 30); c.tag('mean < 6', 0, 50); }
 // the realisation: the model's output is forced, so it never enters the scored cost; what is left is squared tracking
 // error plus squared step changes: squares of the trace, so a bowl, whose bottom is one linear solve
 function squares(c) {
@@ -170,15 +170,99 @@ function bowlNode(c) {
   c.dot(62, 82);
   c.w('bowl', 40, 120, { sc: .62 });
 }
-// the floor is a bound that ignores the simulator's physics (basin-hop log, Probe 6): even it is above 6, so "< 6: no".
-// The log's "achievable ~7.2" is left off: it was the search's projection then, and the writeup's later DP gives 7.046
+// the floor of the scoring formula: the closed-form minima, with any value allowed and no rate limit, average 6.880 on the
+// 5,000 leaderboard segments (the article's table). It replaced the 6.18 mean over 1,500 random segments (and the
+// "mean < 6?" question) when the page became the blog post, which leaves both out
 function floor(c) {
   c.w('closed form', 0, 26, { sc: .6 });
   c.arrow([20, 40], [20, 64], { head: 6 });
   const r = c.ringed('floor', 8, 94, { sc: .66 }, { rot: -6 });
-  c.tag('6.18', r.x1 + 26, 86);
-  const yn = c.lines(['mean, 1,500 segments', 'a bound that', 'ignores the physics'], 0, 128) + 10;
-  c.tag('mean < 6:', 0, yn); c.w('no', c.tw('mean < 6:') + 8, yn + 6, { red: true, sc: .6 });
+  c.tag('6.880', r.x1 + 26, 86);
+  c.lines(['mean, 5,000 leaderboard', 'segments; any value,', 'no rate limit'], 0, 128);
+}
+
+// §3's figures: one drawing each, in the article's column (boards 'controls-*', drawn like radar's single sketches)
+// Fig. 1, the draw: one piece of the line per acceleration, as wide as its probability; the seed's random number is a
+// point on it. A small steering change moves the boundaries (the ghost tick is where one was), so the same point lands
+// in the next piece. Schematic: nine pieces stand for 1,024, and the widths are made up
+function numberLine(c) {
+  const L = 380, y1 = 40, y2 = 118, px = 196;
+  const cuts = [[0, 18, 48, 112, 212, 274, 314, 340, 362, L], [0, 16, 44, 104, 186, 262, 310, 338, 360, L]];
+  [[y1, cuts[0], 3], [y2, cuts[1], 4]].forEach(([y, b, k]) => {
+    c.line([0, y], [L, y], { wobble: .3, size: 1.4 });
+    b.forEach(x => c.line([x, y - 7], [x + .3, y + 7], { wobble: .1, cap: .3, size: 1.3 }));
+    c.hatch(b[k] + 2, y - 6, b[k + 1] - 2, y + 6, 5);   // the piece the point falls in: the pick
+  });
+  c.dot(px, 6);
+  c.dash([px, 12], [px, y2 + 16], { on: 4, off: 4 });
+  c.w('seed', px + 12, 12, { sc: .58 });
+  c.dash([212, y2 - 13], [212, y2 + 13], { on: 2, off: 2 });   // where that boundary was before the steering change, and its move
+  c.arrow([210, y2 - 19], [190, y2 - 19], { head: 4 });
+  const sw = c.ww('steering', .58);
+  c.w('steering', 40, y2 + 44, { sc: .58 });
+  c.arrow([40 + sw + 8, y2 + 34], [182, y2 + 11], { head: 6 });
+  c.tag('before', 0, y1 - 18); c.tag('after', 0, y2 - 18);
+  c.tag('1,024 pieces, width = probability', 0, y2 + 72);
+}
+// Fig. 2, coordinate descent on the picks: the run so far (solid), the car's state saved at one step, three nearby
+// accelerations tried there, each replayed to the end of the segment (dashed); the one with the lowest cost is kept and
+// the search moves on to the next step. Schematic shapes, no real costs
+function descent(c) {
+  const xk = 128, xe = 320, run = x => 74 - 26 * Math.sin(x / 44) + 6 * Math.sin(x / 13), y0 = run(xk);
+  c.fn(run, 0, xk, { size: 1.6 });
+  c.dash([xk, 20], [xk, 126], { on: 3, off: 4 });
+  [-1, 0, 1].forEach(i => {   // they fan out from 14 apart to 44 apart, so they never cross
+    const pts = []; for (let x = xk; x <= xe; x += 3) { const u = (x - xk) / (xe - xk); pts.push([x, y0 + i * (14 + 30 * u) + 4 * u * Math.sin(u * 7 + i)]); }
+    dashPoly(c, pts); c.dot(xk, y0 + i * 14);
+    if (i === -1) { const [ex, ey] = pts.at(-1); c.ring(ex + 3, ey, 24, 20); c.w('keep', ex + 22, ey + 6, { sc: .58 }); c.tag('lowest cost', ex + 3, ey - 20, 'm'); }
+  });
+  c.arrow([xk + 3, 144], [xk + 36, 144], { head: 5 });
+  c.tag('save the state', xk, 8, 'm');
+  c.tag('nearby accelerations', xk - 12, y0 + 30, 'r');
+  c.tag('replay the rest', xk + 10, y0 + 58);
+  c.tag('next step', xk + 44, 144);
+}
+// Fig. 4, cheaper to miss: segment 72's target (one dot per 0.1 s) over steps 213 to 247 and its closed-form optimum,
+// computed on the page from data/seg72.json (figures.mjs optimum(), the same as the cost bowl's). The tags' costs are
+// the whole segment's: following the target exactly, and the optimum (any value, no rate limit)
+function miss(c, D) {
+  const t = D?.seg72?.target; if (!t) return;
+  const p = optimum(t), i0 = 113, i1 = 147, X = i => (i - i0) * 10, Y = v => 30 - v * 400;
+  c.dash([X(i0), Y(0)], [X(i1), Y(0)], { on: 7, off: 6 });   // zero; long dashes, so on a phone it is not read as dots
+  c.tag('0', X(i1) + 8, Y(0));
+  for (let i = i0; i <= i1; i++) c.dot(X(i), Y(t[i]));
+  const opt = []; for (let i = i0; i <= i1; i++) opt.push([X(i), Y(p[i])]);
+  c.curve(opt, { size: 1.7, ms: 1.6, wob: .2 });
+  // step 225, where the target drops furthest in one step: the gap from its dot up to the curve, measured like a drawing
+  const gx = X(125), a = Y(p[125]) + 3, b = Y(t[125]) - 4;
+  c.line([gx, a], [gx + .2, b], { wobble: .1, cap: .3, size: 1.2 });
+  c.line([gx - 3, a], [gx + 3, a], { wobble: 0, cap: .2, size: 1.2 }); c.line([gx - 3, b], [gx + 3, b], { wobble: 0, cap: .2, size: 1.2 });
+  c.w('miss', gx - 10 - c.ww('miss', .6), (a + b) / 2 + 6, { sc: .6 });
+  // the legend (a key per line: dot, curve, a 0.1 m/s² bar), then the segment and its costs
+  const ly = Y(-.3) + 30, d = c.em(20), kx = Math.max(22, c.em(14));
+  c.dot(4, ly); c.tag('target, every 0.1 s', kx, ly);
+  c.curve([[-4, ly + d + 1], [12, ly + d - 1]], { size: 1.7, wob: .1 }); c.tag('cheapest', kx, ly + d);
+  const b0 = ly + d + 14;   // the bar is drawn to the plot's scale, 0.1 m/s² tall
+  c.line([4, b0], [4.2, Y(-.1) - Y(0) + b0], { wobble: .1, cap: .3, size: 1.3 }); c.tag('0.1 m/s²', kx, b0 + (Y(-.1) - Y(0)) / 2);
+  c.lines(['segment 72, steps 213–247', `whole segment: follow it ${costOf(t, t).toFixed(2)}, cheapest ${costOf(p, t).toFixed(2)}`], 0, b0 + Y(-.1) - Y(0) + c.em(18));
+}
+// Fig. 6, the draw's jerk: in a steady turn the expected acceleration holds still, the draws land around it, and each
+// step-to-step change carries two of those errors. Schematic: the offsets are made up; the measured spread is a tag
+function jitter(c) {
+  const e = [5, -8, 3, 11, -5, -13, 2, 8, -17, 15, -3, 7, -10, 4, -6].map(v => v * 1.8), dx = 22, y0 = 58, k = 8;
+  const P = e.map((v, i) => [i * dx + 11, y0 + v]);
+  c.line([0, y0], [e.length * dx, y0], { wobble: .2, size: 1.5 });
+  c.poly(P, { size: 1.1, wob: .1 });
+  P.forEach(([x, y]) => c.dot(x, y));
+  for (const [x, y] of [P[k], P[k + 1]]) c.dash([x, y0], [x, y], { on: 2, off: 2 });
+  const mx = (P[k][0] + P[k + 1][0]) / 2;
+  c.w('jerk', P[k + 1][0] + 28, y0 + 54, { sc: .6 });
+  c.arrow([P[k + 1][0] + 24, y0 + 44], [mx + 3, y0 + 4], { head: 6 });
+  c.tag('two errors, one change', mx, P[k][1] - 14, 'm');
+  const ly = y0 + 92, d = c.em(20), kx = Math.max(22, c.em(14));
+  c.dot(4, ly); c.tag('one draw', kx, ly);
+  c.line([-4, ly + d], [12, ly + d], { wobble: .1, cap: .3, size: 1.5 }); c.tag('expected (weighted average)', kx, ly + d);
+  c.tag('measured spread 0.044 m/s², PID, segment 0', 0, ly + 2 * d + c.em(10));
 }
 
 // §1 Eve ----------------------------------------------------------------------------------------------------------
@@ -362,20 +446,23 @@ function masked(c) {
 // a phone. link: the element whose caption lights when the node is hovered or focused
 const BOARDS = {
   controls: {
-    rows: [['grad', 'tok', 'rules', 'stuck'], ['enough', 'reach', 'sq', 'bowl', 'floor']],
+    rows: [['grad', 'tok', 'rules', 'stuck'], ['enough', 'sq', 'bowl', 'floor']],
     nodes: {
       grad: { f: gradientHill, label: 'Gradient descent through a differentiable stand-in: struck, the real cost went uphill' },
-      tok: { f: tokens, label: 'Tokens: the simulator is a pure function of its sampled tokens' },
-      rules: { f: rulesNoShip, link: '#fig5', label: 'Two rules written first; one segment went over the cap: see Fig. 7' },
+      tok: { f: tokens, label: 'Picks: with the seed fixed, the run is set by the simulator’s 400 picks' },
+      rules: { f: rulesNoShip, link: '#fig5', label: 'Two rules written first; one segment went over the cap: see Fig. 3' },
       stuck: { f: stuck, label: 'Stuck? Basin hopping did not help; the search was under-converged' },
       enough: { f: enough, label: 'Projected mean against search passes: six is enough' },
-      reach: { f: reachable, link: '#bowl', label: 'Is a mean below 6 reachable? See the cost bowl' },
-      sq: { f: squares, link: '#bowl', label: 'The model is not in the scored cost; what is left is squares: see the cost bowl' },
-      bowl: { f: bowlNode, link: '#bowl', label: 'Squares make a bowl: see the cost bowl' },
-      floor: { f: floor, link: '#bowl', label: 'Closed form: the floor, 6.18 mean over 1,500 segments; see the cost bowl' },
+      sq: { f: squares, link: '#bowl', label: 'The model is not in the scored cost; what is left is squares: see Fig. 5' },
+      bowl: { f: bowlNode, link: '#bowl', label: 'Squares make a bowl: see Fig. 5' },
+      floor: { f: floor, link: '#bowl', label: 'Closed form: the floor, a 6.880 mean over the 5,000 leaderboard segments; see Fig. 5' },
     },
     s: 1, sPhone: 1.06,
   },
+  'controls-line': { rows: [['line']], nodes: { line: { f: numberLine, label: 'The seed’s point on a line cut into one piece per acceleration' } }, s: 1.5, sPhone: 1.06 },
+  'controls-descent': { rows: [['descent']], nodes: { descent: { f: descent, label: 'Coordinate descent on the picks' } }, s: 1.5, sPhone: 1.06 },
+  'controls-miss': { rows: [['miss']], nodes: { miss: { f: miss, label: 'Segment 72: the target and the cheapest curve' } }, s: 1.5, sPhone: 1.06 },
+  'controls-jitter': { rows: [['jitter']], nodes: { jitter: { f: jitter, label: 'Draws around the expected acceleration' } }, s: 1.5, sPhone: 1.06 },
   eve: {
     rows: [['origin', 'fallback', 'wedge', 'seam', 'map']], split: [2, 4],
     nodes: {

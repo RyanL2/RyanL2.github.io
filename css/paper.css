@@ -562,3 +562,9 @@ figcaption.lit,.lit{background:#ece6d6;box-shadow:0 0 0 6px #ece6d6;color:var(--
 }
 .masks svg{max-width:100%}
 noscript img{display:block;max-width:100%;height:auto}
+/* controls.html (the comma.ai article): its drawings sit in the column (boards 'controls-*', one sketch each), captioned
+   like its other figures; its formulas are set like eve's float32 working, a little larger in the column */
+.board-pad[data-board^=controls-]+figcaption{columns:auto;max-width:62ch;margin-top:12px;font-size:15px;line-height:1.5;color:var(--grey)}
+.main pre.work{margin:1.1em 0;font-size:15px}
+.main pre.work code{font-size:14.5px}
+@media screen{html:not([data-js]) .main.board .board-pad{width:660px}}

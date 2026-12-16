@@ -1,4 +1,4 @@
-// Figures 2 and 5 to 8, and the cost bowl. Each builder renders its finished state into an <svg> at the host's real
+// Figures 2 and 5 to 7, and the cost bowl (controls.html numbers its own: Fig. 3 pairs, Fig. 5 bowl, Fig. 7 dots). Each builder renders its finished state into an <svg> at the host's real
 // width (so text stays at reading size on a phone) and returns { render(), drawIn() }; some also
 // have tick(dt), which main.mjs calls every frame while the figure is on screen.
 import { line, strokePath, freeSpot, overlap, crosses, still } from './ink.mjs';
@@ -147,12 +147,11 @@ export function masks(host, M) {
   return api;
 }
 
-// ---------- Fig. 6: cost, log scale. Top: leaderboard-scale results, each on its own segments.
+// ---------- Fig. 6 (controls.html Fig. 7): cost, log scale. Top: leaderboard-scale results, each on its own segments.
 // Below: the 12 steering-replay segments, one row each, PID (open) to replay (filled).
 export function dots(host, S) {
   const top3 = [
-    { v: 6.18, lab: '6.18', name: 'Lower bound of the cost', sub: '1,500 random segments', hollow: true },
-    { v: 6.88, lab: '6.880', name: 'Direct optimum', sub: 'three-way tie for #1, 5,000 segments' },
+    { v: 6.88, lab: '6.880', name: 'Direct optimum', sub: 'tie for first, 5,000 segments' },
     { v: 76.3, lab: '76.3', name: 'Online CEM-MPC', sub: '4 segments; PID scored 73.5 there', hollow: true, key: 'cem' },
   ];
   const n = S.pid.length, mean = a => a.reduce((x, y) => x + y, 0) / a.length;
@@ -160,10 +159,10 @@ export function dots(host, S) {
   api.render = () => {
     const W = width(host), narrow = W < 520, rh = narrow ? 48 : 40, top = 8, sr = 15;
     const LW = narrow ? 0 : 250, ax0 = narrow ? 4 : LW + 14, ax1 = W - 52;
-    const y12 = top + 3 * rh + (narrow ? 46 : 30), yMean = y12 + n * sr + 26, H = yMean + 44;
+    const y12 = top + top3.length * rh + (narrow ? 46 : 30), yMean = y12 + n * sr + 26, H = yMean + 44;
     const lo = Math.log(3), hi = Math.log(120), x = v => ax0 + (Math.log(v) - lo) / (hi - lo) * (ax1 - ax0);
     api.geo = { x, y12, sr, n, W };   // for the pen's guess (sketches.mjs)
-    const svg = api.svg = svgFor(host, W, H, 'Figure 6: total cost on a log scale, lower is better. Lower bound 6.18; direct optimum 6.880, a three-way tie for first; online CEM-MPC 76.3. On 12 segments, PID averages 68.5 and the replayed steering 39.9, with quiet segments between 4 and 17 and half of them above 50.');
+    const svg = api.svg = svgFor(host, W, H, 'Figure 7: total cost on a log scale, lower is better. Direct optimum 6.880, a tie for first on 5,000 segments; online CEM-MPC 76.3 on four segments. On 12 segments, PID averages 68.5 and the replayed steering 39.9, with quiet segments between 4 and 17 and half of them above 50.');
     const g = el('g', {}, svg), axisY = H - 22;
     for (const v of [5, 10, 20, 50, 100]) {
       el('line', { x1: x(v), x2: x(v), y1: narrow ? axisY - 6 : top, y2: axisY, stroke: C('rule'), 'stroke-width': .8 }, g);
@@ -207,7 +206,7 @@ export function dots(host, S) {
     api.rows.forEach(r => { r.style.opacity = 0; r.style.transition = 'opacity .45s'; });
     api.mean.style.opacity = 0; api.mean.style.transition = 'opacity .5s';
     api.segs.forEach(s => { s.d.setAttribute('cx', s.from); s.ln.setAttribute('x2', s.from); });
-    for (const k of [2, 1, 0]) { await wait(20); api.rows[k].style.opacity = 1; await wait(200); }
+    for (const k of [...api.rows.keys()].reverse()) { await wait(20); api.rows[k].style.opacity = 1; await wait(200); }
     // each segment slides from what PID scored to what steering alone reached
     await new Promise(done => {
       const t0 = performance.now();
@@ -286,10 +285,9 @@ export function pairs(host, rows, readout) {
 // ---------- comma.ai's cost, exactly (tinyphysics.py compute_cost, scored window steps 100 to 499, N = 400):
 // J(p) = 50 * 100 * mean((p - target)^2) + 100 * mean((diff(p) / 0.1)^2) = A * sum((p - target)^2) + B * sum(diff(p)^2)
 const A = 5000 / 400, B = 10000 / 399;
-const decode = t => -5 + 10 * t / 1023;   // the model's 1,024 output bins, linspace(-5, 5, 1024)
-const costOf = (p, tau) => p.reduce((s, v, i) => s + A * (v - tau[i]) ** 2 + (i ? B * (v - p[i - 1]) ** 2 : 0), 0);
+export const costOf = (p, tau) => p.reduce((s, v, i) => s + A * (v - tau[i]) ** 2 + (i ? B * (v - p[i - 1]) ** 2 : 0), 0);
 // the minimiser: (A I + B L) p = A target, L the path Laplacian (tridiagonal), by the Thomas algorithm
-function optimum(tau) {
+export function optimum(tau) {
   const n = tau.length, c = new Float64Array(n), d = new Float64Array(n), p = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const diag = A + B * (i === 0 || i === n - 1 ? 1 : 2), m = diag - (i ? -B * c[i - 1] : 0);
@@ -523,37 +521,5 @@ export function bowl(host, S, { k0 = 124 } = {}) {
   host.addEventListener('pointermove', e => { if (drag === null) return; turn((e.clientX - drag) * 0.01); drag = e.clientX; });
   for (const k of ['pointerup', 'pointercancel']) host.addEventListener(k, () => { drag = null; });
   api.render();
-  return api;
-}
-
-// ---------- Fig. 8: segment 72, step by step. Both searches' costs are recomputed from their 400 tokens and the segment's
-// target (seg72.json); each step carries its tracking term and the jerk of the change into it. The line is the running
-// total of wide-first minus fixed; the ticks are the 245 positions where the two token sequences differ.
-export function trace(host, S) {
-  const api = {}, per = toks => { const p = toks.map(decode); return p.map((v, i) => A * (v - S.target[i]) ** 2 + (i ? B * (v - p[i - 1]) ** 2 : 0)); };
-  const pf = per(S.fixed), pw = per(S.wide); let run = 0;
-  const cum = pw.map((v, i) => (run += v - pf[i])), n = cum.length;
-  api.totals = [costOf(S.fixed.map(decode), S.target), costOf(S.wide.map(decode), S.target)];   // 7.7689, 8.8485
-  api.render = () => {
-    const W = width(host), narrow = W < 480, L = 36, R = narrow ? 8 : 80, H = narrow ? 204 : 190, top = 12, bot = 132, lo = -0.1, hi = 1.4;
-    const x = i => L + i / (n - 1) * (W - L - R), y = v => top + (hi - v) / (hi - lo) * (bot - top), dz = 158;
-    api.geo = { W, L, R, dz, x, n };
-    const svg = api.svg = svgFor(host, W, H, 'Figure 8: segment 72, the running total of wide-first minus fixed cost over the 400 steps. It climbs through the whole window, never more than 0.05 in one step, and ends at +1.08, above the +1.0 cap; below it, a tick at each of the 245 positions where the two token sequences differ.');
-    for (const v of [0, 0.5, 1]) {
-      el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === 1 ? C('pen') : v ? C('rule') : C('ink'), 'stroke-width': v === 1 ? 1 : v ? .6 : .8, ...(v === 1 ? { 'stroke-dasharray': '4 3' } : {}) }, svg);
-      text(svg, L - 7, y(v) + 4, v ? `+${v}` : '0', { ...mono(12), 'text-anchor': 'end' });
-    }
-    text(svg, L + 4, y(1) - 5, 'cap', { 'font-size': 14, fill: C('pen') });
-    el('path', { d: cum.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(''), fill: 'none', stroke: C('data'), 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, svg);
-    el('circle', { cx: x(n - 1), cy: y(cum[n - 1]), r: 3.4, fill: C('data') }, svg);
-    text(svg, x(n - 1) + (narrow ? -6 : 7), y(cum[n - 1]) + (narrow ? 16 : 4), `+${cum[n - 1].toFixed(2)}`, { ...mono(12), fill: C('ink'), 'text-anchor': narrow ? 'end' : 'start' });
-    let d = ''; S.wide.forEach((v, i) => { if (v !== S.fixed[i]) d += `M${x(i).toFixed(1)} ${dz - 5}V${dz + 5}`; });
-    el('path', { d, stroke: C('grey'), 'stroke-width': .8, fill: 'none' }, svg);
-    if (!narrow) text(svg, W - R + 7, dz + 4, 'differ', { 'font-size': 14 });
-    for (const i of [0, 100, 200, 300, 399]) text(svg, x(i), H - (narrow ? 22 : 4), i, { ...mono(12), 'text-anchor': 'middle' });
-    text(svg, narrow ? L : W - R + 18, narrow ? H - 2 : H - 4, narrow ? 'step · ticks: tokens differ' : 'step', { 'font-size': 13 });
-  };
-  api.render();
-  api.drawIn = () => sweepClip(api.svg, 1800);
   return api;
 }
