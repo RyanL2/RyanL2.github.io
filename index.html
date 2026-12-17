@@ -18,13 +18,26 @@
 <meta name="twitter:image" content="https://ryanl2.github.io/media/og.jpg">
 <link rel="preload" href="fonts/nr.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/paper.css">
-<link rel="expect" href="#fig5" blocking="render">
-<script>/* View Transitions (css/paper.css): a named figure that is off screen on either side fades with the page instead of flying in */
-(function(){document.documentElement.dataset.js='1';function f(e){if(!e.viewTransition)return;var n=[].slice.call(document.querySelectorAll('#pipe .sketch-pad,#radar .pulses,#fig3 .masks,#bowl .bowl,#fig5 .pairs'));n.forEach(function(el){var r=el.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight||!r.width)el.style.viewTransitionName='none'});e.viewTransition.finished.then(function(){n.forEach(function(el){el.style.viewTransitionName=''})},function(){})}addEventListener('pageswap',f);addEventListener('pagereveal',f)})();</script>
-<script type="module" src="js/main.mjs"></script>
+<script>/* arriving from another page of the site (a view transition), the first paint waits until the morphing figure is parsed; a direct visit or a reload paints at once (css/paper.css, "entering a project") */(function(a){if(a&&a.from&&a.navigationType!='reload'&&matchMedia('(prefers-reduced-motion: no-preference)').matches){var l=document.createElement('link');l.rel='expect';l.href='#fig5';l.setAttribute('blocking','render');document.currentScript.after(l)}})(window.navigation&&navigation.activation)</script>
+<script>/* View Transitions (css/paper.css): a named figure that is off screen on either side, or on the page being left not yet
+drawn (data-wait, js/main.mjs), fades with the page instead of flying in; one that morphs in arrives finished (data-morph): it shows
+as baked and js/main.mjs does not draw it in again */
+(function(){document.documentElement.dataset.js='1';function f(e){if(!e.viewTransition)return;var n=[].slice.call(document.querySelectorAll('#pipe .sketch-pad,#radar .pulses,#fig3 .masks,#bowl .bowl,#fig5 .pairs'));n.forEach(function(el){var r=el.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight||!r.width||el.hasAttribute('data-wait'))el.style.viewTransitionName='none';else if(e.type=='pagereveal')el.setAttribute('data-morph','')});e.viewTransition.finished.then(function(){n.forEach(function(el){el.style.viewTransitionName=''})},function(){})}addEventListener('pageswap',f);addEventListener('pagereveal',f)})();</script>
+<!-- what js/main.mjs loads at boot, asked for now instead of after the page is parsed and the imports arrive (tools/check.cjs keeps this list in step with what boot fetches) -->
 <link rel="modulepreload" href="js/hero.mjs">
 <link rel="modulepreload" href="js/heroink.mjs">
 <link rel="modulepreload" href="js/carink.mjs">
+<link rel="modulepreload" href="js/ink.mjs">
+<link rel="modulepreload" href="js/figures.mjs">
+<link rel="modulepreload" href="js/penmodel.mjs">
+<link rel="modulepreload" href="js/sketches.mjs">
+<link rel="modulepreload" href="js/spreads.mjs">
+<link rel="modulepreload" href="js/boards.mjs">
+<link rel="modulepreload" href="vendor/perfect-freehand.mjs">
+<link rel="preload" href="data/ink.json" as="fetch" crossorigin>
+<link rel="preload" href="data/masks.json" as="fetch" crossorigin>
+<link rel="preload" href="data/paired-costs.csv" as="fetch" crossorigin>
+<script type="module" src="js/main.mjs"></script>
 <script>/* [intro] (js/main.mjs): first visit only, set before the first paint; cleared after 4 s if the module never runs */
 try{if(location.protocol!='file:'&&!location.hash&&!sessionStorage.getItem('intro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){var d=document.documentElement.dataset;d.intro='on';sessionStorage.setItem('intro','1');setTimeout(function(){if(d.intro=='on')delete d.intro},2500)}}catch(e){}</script>
 </head>

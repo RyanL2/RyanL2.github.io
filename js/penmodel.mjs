@@ -17,7 +17,7 @@ function ellipse([w, cx, cy, sx, sy, r]) {
 
 export function penModel(host) {
   const api = {}; let D = null, svg, g, ink, cur, lifts, tip, k = 1, pad = 10, clock = 0, shown = -1;
-  api.load = async url => { D = D || await (await fetch(url)).json(); api.render(); };
+  api.load = d => { D = d; api.render(); };   // data/pen-mdn.json, fetched by js/main.mjs at boot
   const X = p => pad + (p - D.x0) * k, Y = p => pad + (p - D.y0) * k;
   function strokesUpTo(n) { // completed strokes and the current one, in page units
     const out = []; let s = [];
@@ -55,7 +55,8 @@ export function penModel(host) {
       'aria-label': 'Figure 9: the words "where next?" written by the handwriting network, with its predicted next-point ellipses: tiny while the pen is on the paper, wider at each pen lift, where the next stroke could start.' }, host);
     lifts = el('g', { class: 'mdn' }, svg); cur = el('g', { class: 'mdn' }, svg); ink = el('g', { class: 'mdn-ink' }, svg);
     tip = el('circle', { r: 2.2, class: 'mdn-tip' }, svg);
-    shown = -1; frame(still || !api.ready ? D.steps.length - 1 : Math.min(D.steps.length - 1, Math.floor(clock * 1000 / STEP_MS)));
+    // reduced motion: the finished phrase; otherwise where the clock is (the first point, until it comes into view and runs)
+    shown = -1; frame(still ? D.steps.length - 1 : Math.min(D.steps.length - 1, Math.floor(clock * 1000 / STEP_MS)));
   };
   api.tick = dt => {
     if (!D) return;

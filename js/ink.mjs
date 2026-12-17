@@ -222,10 +222,15 @@ function outline(pts, last, size = PEN.size, n = 99, tool) {
     : short ? { ...base, size: sz * 1.2, thinning: 0.1, smoothing: 0.45, start: { taper: 0, cap: true }, end: { taper: 1.5, cap: true }, last }
     : { ...base, size: sz, last });
   if (o.length < 3) return '';
-  let d = `M${o[0][0].toFixed(2)},${o[0][1].toFixed(2)}Q`;
+  // the outline's points as controls, the midpoints between them as ends. Points are rounded to 0.01 px and written as
+  // relative steps (q) from the last end: the same shape as absolute 2-decimal coordinates in about 60% of the gzipped
+  // bytes (prerender bakes these into the HTML: most of a post's weight), and no slower to build (the hero re-inks per frame)
+  const R = v => Math.round(v * 100), N = v => v / 100;   // integer hundredths; v / 100 prints at most 2 decimals
+  let px = R(o[0][0]), py = R(o[0][1]), d = `M${N(px)},${N(py)}q`;
   for (let i = 0; i < o.length; i++) {
-    const [x0, y0] = o[i], [x1, y1] = o[(i + 1) % o.length];
-    d += `${x0.toFixed(2)},${y0.toFixed(2)} ${((x0 + x1) / 2).toFixed(2)},${((y0 + y1) / 2).toFixed(2)} `;
+    const [x0, y0] = o[i], [x1, y1] = o[(i + 1) % o.length], ex = R((x0 + x1) / 2), ey = R((y0 + y1) / 2);
+    d += `${N(R(x0) - px)},${N(R(y0) - py)} ${N(ex - px)},${N(ey - py)} `;
+    px = ex; py = ey;
   }
   return d + 'Z';
 }

@@ -32,18 +32,25 @@ for (const v of document.querySelectorAll('.film video')) {
 }
 
 const played = []; // { host, build } for re-inking after a resize
-async function ink(host, build, { append = false } = {}) {
+async function ink(host, build, { append = false, instant = still } = {}) {
   const svg = layer(host);
   // append: add to what the host already has (a guess, then later its verdict); a resize replays both
   const prev = append && played.find(p => p.host === host);
   if (prev) { const b0 = prev.build; prev.build = () => [...b0(), ...build()]; }
   else { svg.textContent = ''; played.push({ host, build }); }
-  await play(svg, build());
+  await play(svg, build(), { instant });
 }
 function inView(el, cb, threshold = 0.35) {
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); cb(); } }, { threshold });
   io.observe(el);
 }
+// A figure that draws itself in shows its pre-draw state from boot (hide(); css/paper.css hides the baked, finished copy
+// until boot is done), so a reader never sees it finished, then gone, then drawn. Its host carries data-wait until it has
+// drawn, so a view transition leaving the page never morphs it half-made. One that morphed in (data-morph, set by the
+// head script on pagereveal) is finished already and is not drawn again
+const morphed = el => el.hasAttribute('data-morph');
+function later(host, fig) { if (still || morphed(host)) return; fig.hide?.(); fig.waiting = true; host.dataset.wait = ''; }
+function drawn(host, fig) { fig.waiting = false; delete host.dataset.wait; }
 function svgFrame(svg, host) { const b = box(svg, host); return { ...b, k: b.w / svg.viewBox.baseVal.width }; }
 // a margin note: on a wide page beside its target line, else in the aside's own gap under the paragraph
 function marginY(host, target, str) {
@@ -159,10 +166,14 @@ function intro(plot, heroP, pose, introStrokes) {
 
 async function boot() {
   const has = s => !!$(s);
-  const [, M, rowsCsv, seg72, steer] = await Promise.all([
+  // every file here is preloaded in the page's head (tools/check.cjs checks the two lists match)
+  const [, M, rowsCsv, seg72, steer, mdn] = await Promise.all([
     has('[data-ink-host], [data-board]') && loadInk(data('ink.json')), has('#fig3') && json('masks.json'), has('#fig5') && fetch(data('paired-costs.csv')).then(r => r.text()),
-    has('#bowl, [data-board=blog-comma]') && json('seg72.json'), has('#fig4') && json('steer12.json'),
+    has('#bowl, [data-board=blog-comma]') && json('seg72.json'), has('#fig4') && json('steer12.json'), has('#fig9') && json('pen-mdn.json'),
   ]);
+  // arriving from another page of the site (the head script added the expect link), wait for the first frame: by then a view
+  // transition's pagereveal has marked the figure that morphed in (data-morph). A direct visit has nothing to wait for
+  if ($('link[rel=expect]')) await Promise.race([new Promise(r => requestAnimationFrame(r)), wait(100)]);
   const figs = [], redo = [];   // figures to re-draw and notes to re-ink after a resize
 
   // Fig. 1 (home page only): if WebGL or the data is missing, the still image stays
@@ -223,12 +234,12 @@ async function boot() {
   // Fig. 5 and the fruit
   const f3 = $('#fig3');
   if (f3) {
-    const mk = masks(f3.querySelector('[data-fig=masks]'), M);
-    figs.push(mk);
+    const mh = f3.querySelector('[data-fig=masks]'), mk = masks(mh, M);
+    figs.push(mk); later(mh, mk);
     animateWhileVisible(f3, mk);
     inView(f3, async () => {
-      if (!still) await mk.drawIn();
-      mk.ready = true;
+      if (mk.waiting) await mk.drawIn();
+      drawn(mh, mk); mk.ready = true;
       if (!still) { live.add(mk); if (!rafId) rafId = requestAnimationFrame(loop); }
     });
   }
@@ -249,10 +260,11 @@ async function boot() {
   // Fig. 6 (blog/comma-controls.html Fig. 7): what the replay saved on average, and CEM-MPC against PID on its own four segments
   const f4 = $('#fig4');
   if (f4) {
-    const dp = dots(f4.querySelector('[data-fig=dots]'), steer);
-    figs.push(dp);
+    const dh = f4.querySelector('[data-fig=dots]'), dp = dots(dh, steer);
+    figs.push(dp); later(dh, dp);
     inView(f4, async () => {
-      if (!still) await dp.drawIn();
+      if (dp.waiting) await dp.drawIn();
+      drawn(dh, dp);
       await wait(still ? 0 : 250);
       ink(f4, () => {
         const fr = svgFrame(dp.svg, f4), s = S() * .8;
@@ -279,10 +291,11 @@ async function boot() {
   const f5 = $('#fig5');
   if (f5) {
     const rows = rowsCsv.trim().split('\n').slice(1).map(l => l.split(',')).map(([, a, b]) => ({ fixed: +a, wide: +b, d: +b - +a }));
-    const pr = pairs(f5.querySelector('[data-fig=pairs]'), rows, $('#pair-out'));
-    figs.push(pr);
+    const ph = f5.querySelector('[data-fig=pairs]'), pr = pairs(ph, rows, $('#pair-out'));
+    figs.push(pr); later(ph, pr);
     inView(f5, async () => {
-      if (!still) await pr.drawIn();
+      if (pr.waiting) await pr.drawIn();
+      drawn(ph, pr);
       await wait(still ? 0 : 200);
       ink(f5, () => {   // the red pen rings the one segment that broke rule 2; the text and the dashed limit say why
         const fr = svgFrame(pr.svg, f5), px = fr.x + pr.p72.x * fr.k, py = fr.y + pr.p72.y * fr.k;
@@ -300,10 +313,10 @@ async function boot() {
   // page from its target; it turns slowly while on screen (never under reduced motion), and drags or arrow keys turn it
   const bwf = $('#bowl');
   if (bwf) {
-    const bw = bowl(bwf.querySelector('[data-fig=bowl]'), seg72);
-    figs.push(bw);
+    const bh = bwf.querySelector('[data-fig=bowl]'), bw = bowl(bh, seg72, { drawn: morphed(bh) });
+    figs.push(bw); later(bh, bw);
     animateWhileVisible(bwf, bw);
-    inView(bwf, () => { bw.ready = true; bw.start(); if (!still) { live.add(bw); if (!rafId) rafId = requestAnimationFrame(loop); } }, 0.4);
+    inView(bwf, () => { drawn(bh, bw); bw.ready = true; bw.start(); if (!still) { live.add(bw); if (!rafId) rafId = requestAnimationFrame(loop); } }, 0.4);
   }
 
   // About: the ICPC placing as a share of the field
@@ -315,14 +328,13 @@ async function boot() {
     return [{ note: 'icpc' }, pencil(formula([W('20'), O('/'), W('98'), O('='), W('0.20')], x, y, { scale: s }))];
   }), 0.6);
 
-  // Fig. 9: the pen is a prediction model too (data loads only when the colophon is near)
+  // Fig. 9: the pen is a prediction model too (its first point until it comes into view, then it writes)
   const f9 = $('#fig9');
   if (f9) {
     const pm = penModel(f9.querySelector('[data-fig=penmodel]'));
-    figs.push(pm);
+    figs.push(pm); pm.load(mdn);
     animateWhileVisible(f9, pm);
-    inView(f9, async () => {
-      await pm.load(data('pen-mdn.json'));
+    inView(f9, () => {
       pm.ready = true;
       if (!still) { live.add(pm); if (!rafId) rafId = requestAnimationFrame(loop); }
     }, 0.3);
@@ -355,7 +367,11 @@ async function boot() {
     pipe.style.height = Math.ceil(ops.H * k) + 'px';
     return ops;
   };
-  if (pipe) { pipeOps(); inView(pipe, () => ink(pipe, pipeOps), 0.5); }
+  if (pipe) {
+    pipeOps(); const pf = {};
+    if (morphed(pipe)) ink(pipe, pipeOps, { instant: true });   // it morphed in: written already
+    else { later(pipe, pf); inView(pipe, () => ink(pipe, pipeOps).then(() => drawn(pipe, pf)), 0.5); }
+  }
   // [frame queue] old frames dropped, the newest taken
   const skq = $('#sk-queue');
   if (skq) inView(skq, () => ink(skq, () => { const g = at(skq.querySelector('.anchor-gap'), skq); return queueOps(g.x + 4, g.y + 10, S() * .8); }), 0.6);
@@ -428,12 +444,12 @@ async function boot() {
   // [radar spread] the exploded module (v2) and two clocks drifting, then locked; drawn as it scrolls
   const raf = $('#radar');
   if (raf) {
-    const pu = pulses(raf.querySelector('[data-fig=pulses]'));
-    let puInked = false;
+    const puh = raf.querySelector('[data-fig=pulses]'), pu = pulses(puh), whole = still || morphed(puh);
+    let puInked = false; later(puh, pu);
     const puUpdate = () => {
-      pu.set(still ? 1 : progress(raf.querySelector('[data-fig=pulses]'), .9, .55));
-      if (!puInked && (still || progress(raf.querySelector('[data-fig=pulses]'), .9, .55) >= 1)) {
-        puInked = true;
+      pu.set(whole ? 1 : progress(puh, .9, .55));
+      if (!puInked && (whole || progress(puh, .9, .55) >= 1)) {
+        puInked = true; drawn(puh, pu);
         ink(raf, () => { const o = at(pu.svg, raf), { X, y2, h, fix } = pu.geo, sc = S() * .8;
           const ops = [{ note: 'radar' }, pencil(word('drift', o.x + X(fix * .62), o.y + y2 - h - 12, { scale: sc, rot: -2 })), { wait: 300 }, pencil(word('locked', o.x + X(fix + .2), o.y + y2 - h - 12, { scale: sc, rot: -1.5 }))];
           // home: the red pen rings the first pulse the radar missed (the figure's own dashed pulse)
@@ -535,7 +551,7 @@ async function boot() {
   let rt; addEventListener('resize', () => {
     clearTimeout(rt);
     rt = setTimeout(() => {
-      for (const f of figs) f.render();
+      for (const f of figs) { f.render(); if (f.waiting) f.hide?.(); }
       for (const { host, build } of played) { const svg = layer(host); svg.textContent = ''; play(svg, build(), { instant: true }); }
       for (const n of redo) n.redo();
     }, 160);

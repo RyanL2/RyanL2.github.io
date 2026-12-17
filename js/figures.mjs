@@ -139,9 +139,11 @@ export function masks(host, M) {
   };
   api.tick = dt => { clock += dt; const k = Math.floor(clock / 2.8) % 3; if (k !== state) api.set(k); };
   api.render();
+  // hide(): the state before the draw-in (main.mjs shows it from boot, so the finished figure never shows first)
+  api.hide = () => { for (const p of [api.both, api.gone, api.neu]) p.style.opacity = 0; };
   api.drawIn = async () => {
     const ps = [api.both, api.gone, api.neu];
-    ps.forEach(p => { p.style.opacity = 0; });
+    api.hide();
     for (const p of ps) { await wait(30); p.style.opacity = 1; await wait(620); }
   };
   return api;
@@ -202,10 +204,13 @@ export function dots(host, S) {
     api.mean = gm;
   };
   api.render();
-  api.drawIn = async () => {
+  api.hide = () => {
     api.rows.forEach(r => { r.style.opacity = 0; r.style.transition = 'opacity .45s'; });
     api.mean.style.opacity = 0; api.mean.style.transition = 'opacity .5s';
     api.segs.forEach(s => { s.d.setAttribute('cx', s.from); s.ln.setAttribute('x2', s.from); });
+  };
+  api.drawIn = async () => {
+    api.hide();
     for (const k of [...api.rows.keys()].reverse()) { await wait(20); api.rows[k].style.opacity = 1; await wait(200); }
     // each segment slides from what PID scored to what steering alone reached
     await new Promise(done => {
@@ -273,8 +278,9 @@ export function pairs(host, rows, readout) {
   });
   host.addEventListener('focus', () => show(sel));
   api.render();
+  api.hide = () => marks.forEach(m => { m.style.opacity = 0; m.style.transform = 'translateY(-9px)'; m.style.transition = 'opacity .25s, transform .3s ease-in'; });
   api.drawIn = async () => {
-    marks.forEach(m => { m.style.opacity = 0; m.style.transform = 'translateY(-9px)'; m.style.transition = 'opacity .25s, transform .3s ease-in'; });   // the scores drop in
+    api.hide();   // the scores drop in
     for (let i = 0; i < 100; i++) { marks[i].style.opacity = 1; marks[i].style.transform = ''; show(i); if (i % 4 === 3) await wait(26); }
     // the reading cursor walks back to the one that broke the rule
     for (let i = 99; i >= 72; i--) { show(i); await wait(22); }
@@ -303,7 +309,7 @@ export function optimum(tau) {
 // Drawn axonometric over a square patch round the minimum, ruled along both steps, its level sets dashed on the floor below;
 // it turns slowly and can be dragged. The pencil is exact steepest descent from the target: each step runs along minus the gradient g = 2Me
 // to the lowest point on that line, t = g'g / (2 g'Mg). Every iterate's cost is also recomputed from all 400 steps.
-export function bowl(host, S, { k0 = 124 } = {}) {
+export function bowl(host, S, { k0 = 124, drawn = false } = {}) {
   const api = {}, ps = optimum(S.target), Jmin = costOf(ps, S.target), m = A + 2 * B;
   const c = [ps[k0], ps[k0 + 1]], tg = [S.target[k0], S.target[k0 + 1]];
   const q = ([x, y]) => m * (x * x + y * y) - 2 * B * x * y;   // J - J* in the slice
@@ -337,7 +343,8 @@ export function bowl(host, S, { k0 = 124 } = {}) {
   }
   const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const hiC = [D, -D], loC = [D, D];   // the surface rises most at (D, -D) and (-D, D), least at (D, D) and (-D, -D)
-  let yaw = YAW0, user = false, rock = 0, t0 = still ? -Infinity : null, dirty = true, frames = 0, solvedAt = null;
+  // drawn: the descent shows finished from the start (a morph's arrival, js/main.mjs)
+  let yaw = YAW0, user = false, rock = 0, t0 = still || drawn ? -Infinity : null, dirty = true, frames = 0, solvedAt = null;
   let s, ox, oy, W, Ht, svg, P = {}, strokes = [], labs = [], ticks = [];
   const proj = (e, z, w = yaw) => {
     const u1 = e[0] / D, u2 = e[1] / D, cw = Math.cos(w), sw = Math.sin(w), dep = u1 * sw + u2 * cw;

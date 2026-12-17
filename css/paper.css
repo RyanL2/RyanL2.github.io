@@ -398,6 +398,14 @@ svg.lnk g{transition:opacity .12s}
   ::view-transition-group(*){animation-duration:.34s;animation-timing-function:cubic-bezier(.25,.8,.25,1)}
   ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
 }
+/* the baked figures (tools/prerender.cjs) are for readers without script, and for print. With script and motion, js/main.mjs
+   draws each figure in, so its baked, finished copy stays hidden until boot has put the live one in its place (data-ready):
+   a reader never sees a finished figure vanish and draw again. A figure that morphs in (data-morph) shows as baked. If boot
+   never finishes, the hiding runs out after 8 s */
+@media screen and (prefers-reduced-motion:no-preference){
+  html[data-js]:not([data-ready]) [data-fig]:not([data-morph])>*{animation:baked-wait 8s step-end}
+}
+@keyframes baked-wait{from,to{visibility:hidden}}
 #pipe .sketch-pad{view-transition-name:fig-pipe}
 #radar .pulses{view-transition-name:fig-radar}
 #fig3 .masks{view-transition-name:fig-masks}
